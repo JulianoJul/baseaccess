@@ -1,0 +1,1 @@
+-- Baseline: el esquema inicial ya fue aplicado antes de activar versionado.

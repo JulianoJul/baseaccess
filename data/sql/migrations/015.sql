@@ -1,0 +1,18 @@
+-- 015: El campo "Nº Reunión" (ruta_procesos_junta.numero) acepta texto
+-- (p. ej. "1", "A-1") en lugar de solo números enteros.
+--
+-- Esta migración es documental: NO se reconstruye la tabla. La columna
+-- existente se declaró como INTEGER NOT NULL y el DDL con
+-- PRAGMA foreign_keys=off no tiene efecto dentro de una transacción
+-- (foreign_keys es un no-op en medio de una tx), por lo que un rebuild
+-- tipo "crear tabla nueva + copiar + renombrar" no se puede ejecutar desde
+-- las migraciones versionadas, que corren dentro de una transacción con
+-- _foreign_keys=on en el DSN.
+--
+-- SQLite tiene tipado dinámico: una columna con afinidad INTEGER almacena
+-- texto sin problema. El valor "A-1" se guarda como TEXT y los valores
+-- numéricos como INTEGER, y la restricción UNIQUE(id_hoja, numero) sigue
+-- funcionando en ambos casos. El cambio real es a nivel Go (el struct
+-- RutaProcesosJunta.Numero pasó a string, los handlers ya no usan
+-- strconv.Atoi para el numero de junta) y en el schema base
+-- (data/sql/03_ruta_procesos.sql) para BDs nuevas.
