@@ -1,0 +1,447 @@
+<div class="modal-body space-y-6 overflow-y-auto max-h-[75vh]"
+     x-data="formularioModulo('{{.ActiveModule}}', {{jsonEncode .Registro}})">
+    {{$modulo := .ActiveModule}}
+    {{$idColumna := "id_expediente"}}
+    {{if eq $modulo "requisiciones"}}{{$idColumna = "id_requisicion"}}{{end}}
+    {{if eq $modulo "memorandums"}}{{$idColumna = "id_memorandum"}}{{end}}
+    {{if eq $modulo "recobros"}}{{$idColumna = "id_recobro"}}{{end}}
+    {{if eq $modulo "valuaciones"}}{{$idColumna = "id_valuacion"}}{{end}}
+    {{if eq $modulo "aprobacion_jd"}}{{$idColumna = "id_aprobacion_jd"}}{{end}}
+    {{if eq $modulo "certificacion_bdu"}}{{$idColumna = "id_certificacion_bdu"}}{{end}}
+    {{if eq $modulo "vacaciones"}}{{$idColumna = "id_vacacion"}}{{end}}
+    {{if eq $modulo "reposos_medicos"}}{{$idColumna = "id_reposo_medico"}}{{end}}
+    {{$idVal := ""}}
+    {{if .Registro}}{{$idVal = rowGetStr .Registro $idColumna}}{{end}}
+    {{template "form_hidden_id_alpine" dict "Registro" .Registro "IDColumna" $idColumna}}
+
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2" role="toolbar" aria-label="Herramientas del formulario">
+        <button type="button" class="btn btn-secondary btn-xs" @click="abrirGestionCatalogos()" title="Administrar los valores disponibles en los campos de catálogo">
+            <i class="fas fa-list-check mr-1" aria-hidden="true"></i>Gestionar validaciones
+        </button>
+        {{if $idVal}}
+        <button type="button" class="btn btn-secondary btn-xs" @click="duplicarRegistro({{$idVal}})" title="Crea una copia de este registro con los mismos datos">
+            <i class="fas fa-copy mr-1" aria-hidden="true"></i>Duplicar registro
+        </button>
+        {{end}}
+        <button type="button" @click="toggleOrden()"
+                class="btn btn-xs"
+                :class="ordenExcel ? 'btn-primary' : 'btn-secondary'">
+            <i class="fas" :class="ordenExcel ? 'fa-check-circle' : 'fa-list'"></i>
+            <span x-text="ordenExcel ? 'Orden Excel: ON' : 'Orden Excel: OFF'"></span>
+        </button>
+    </div>
+
+    <div x-show="duplicadoInstantaneo" x-cloak
+         class="rounded border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+        <p>
+            Ya existe un registro con este
+            <strong x-text="duplicadoInstantaneo?.etiqueta"></strong>:
+            <strong x-text="duplicadoInstantaneo?.valor"></strong>.
+        </p>
+        <div class="flex flex-wrap gap-2 mt-2">
+            <button type="button" class="btn btn-warning btn-xs"
+                    @click="abrirFormularioEdicion(modulo, duplicadoInstantaneo.id)">
+                Pasar a su formulario
+            </button>
+            <button type="button" class="btn btn-secondary btn-xs"
+                    @click="duplicadoInstantaneo = null">
+                Seguir editando
+            </button>
+        </div>
+    </div>
+
+    <!-- Información General (común) -->
+    <fieldset class="card" data-fieldset="general">
+        <legend class="legend legend-teal"><i class="fas fa-clipboard-list mr-1"></i> Información General</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            {{template "form_documentos_multiselect" dict "Catalogs" .Catalogs "Registro" .Registro "Modulo" $modulo "ExcelOrder" (excelOrder $modulo "documentos")}}
+            {{template "form_gerencia_superintendencia_alpine" dict "Catalogs" .Catalogs "Registro" .Registro "ExcelOrderGerencia" (excelOrder $modulo "id_gerencia") "ExcelOrderSuperintendencia" (excelOrder $modulo "id_superintendencia")}}
+
+            {{if eq $modulo "expedientes"}}
+            {{template "form_input_text_alpine" dict "Label" "SOLPED" "Name" "solped" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "solped")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Proceso" "Name" "nro_proceso" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_proceso")}}
+            {{template "form_select_alpine" dict "Label" "Plan Contratación" "Name" "id_plan" "CatalogName" "plan_contratacion" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_plan")}}
+            {{template "form_select_alpine" dict "Label" "Modalidad" "Name" "id_modalidad" "CatalogName" "modalidad" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_modalidad")}}
+            {{template "form_select_alpine" dict "Label" "ART" "Name" "id_art" "CatalogName" "art" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_art")}}
+            {{template "form_select_alpine" dict "Label" "Tipo Contrato" "Name" "id_tipo_contrato" "CatalogName" "tipo_contrato" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_tipo_contrato")}}
+            {{template "form_textarea_alpine" dict "Label" "Descripción del Proceso" "Name" "descripcion_proceso" "Registro" .Registro "Rows" "2" "GridSpan" "md:col-span-2 lg:col-span-3" "ExcelOrder" (excelOrder $modulo "descripcion_proceso")}}
+            {{end}}
+
+            {{if eq $modulo "requisiciones"}}
+            {{template "form_textarea_alpine" dict "Label" "Descripción de Materiales" "Name" "descripcion_materiales" "Registro" .Registro "Rows" "2" "GridSpan" "md:col-span-2 lg:col-span-3" "ExcelOrder" (excelOrder $modulo "descripcion_materiales")}}
+            {{template "form_input_text_alpine" dict "Label" "Serial del Equipo" "Name" "serial_equipo" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "serial_equipo")}}
+            {{template "form_input_text_alpine" dict "Label" "Pase SICESMA" "Name" "pase_sicesma" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "pase_sicesma")}}
+            {{end}}
+
+            {{if eq $modulo "memorandums"}}
+            {{template "form_textarea_alpine" dict "Label" "Asunto del Memorándum / Decisión" "Name" "asunto" "Registro" .Registro "Rows" "3" "GridSpan" "md:col-span-2 lg:col-span-3" "ExcelOrder" (excelOrder $modulo "asunto")}}
+            {{end}}
+
+            {{if eq $modulo "recobros"}}
+            {{template "form_textarea_alpine" dict "Label" "Asunto del Recobro" "Name" "asunto" "Registro" .Registro "Rows" "2" "GridSpan" "md:col-span-2 lg:col-span-3" "ExcelOrder" (excelOrder $modulo "asunto")}}
+            {{end}}
+
+            {{if eq $modulo "valuaciones"}}
+            {{template "form_input_text_alpine" dict "Label" "SOLPED" "Name" "solped" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "solped")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Proceso" "Name" "nro_proceso" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_proceso")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Proforma" "Name" "nro_proforma" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_proforma")}}
+            {{template "form_textarea_alpine" dict "Label" "Descripción del Proceso" "Name" "descripcion_proceso" "Registro" .Registro "Rows" "2" "GridSpan" "md:col-span-2 lg:col-span-3" "ExcelOrder" (excelOrder $modulo "descripcion_proceso")}}
+            {{end}}
+
+            {{if eq $modulo "aprobacion_jd"}}
+            {{template "form_input_text_alpine" dict "Label" "SOLPED" "Name" "solped" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "solped")}}
+            {{template "form_select_alpine" dict "Label" "Plan Contrataciones" "Name" "id_plan" "CatalogName" "plan_contratacion" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_plan")}}
+            {{template "form_input_spin_alpine" dict "Label" "Cant. Frentes" "Name" "cantidad_frentes" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "cantidad_frentes")}}
+            {{template "form_textarea_alpine" dict "Label" "Descripción del Proceso" "Name" "descripcion_proceso" "Registro" .Registro "Rows" "2" "GridSpan" "md:col-span-2 lg:col-span-3" "ExcelOrder" (excelOrder $modulo "descripcion_proceso")}}
+            {{end}}
+
+            {{if eq $modulo "vacaciones"}}
+            {{template "form_input_number_alpine" dict "Label" "Año Período" "Name" "anio" "Registro" .Registro "Int" "true" "ExtraAttrs" "step=\"1\"" "ExcelOrder" (excelOrder $modulo "anio")}}
+            {{template "form_input_number_alpine" dict "Label" "Cantidad de Días" "Name" "cantidad_dias" "Registro" .Registro "Int" "true" "ExtraAttrs" "step=\"1\" min=\"1\"" "ExcelOrder" (excelOrder $modulo "cantidad_dias")}}
+            {{template "form_input_date_alpine" dict "Label" "Desde" "Name" "fecha_desde"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_desde")}}
+            {{template "form_input_date_alpine" dict "Label" "Hasta" "Name" "fecha_hasta"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_hasta")}}
+            {{end}}
+
+            {{if eq $modulo "reposos_medicos"}}
+            {{template "form_input_number_alpine" dict "Label" "Días Período" "Name" "dias_periodo" "Registro" .Registro "Int" "true" "ExtraAttrs" "step=\"1\" min=\"1\"" "ExcelOrder" (excelOrder $modulo "dias_periodo")}}
+            {{template "form_input_date_alpine" dict "Label" "Desde" "Name" "fecha_desde"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_desde")}}
+            {{template "form_input_date_alpine" dict "Label" "Hasta" "Name" "fecha_hasta"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_hasta")}}
+            {{end}}
+        </div>
+        {{if eq $modulo "vacaciones"}}
+        <div class="mt-4 flex items-center gap-3">
+            <label class="label" style="margin-bottom: 0;" for="modo-dias">Cálculo de días</label>
+            <select id="modo-dias" class="input w-auto" x-model="modoDias" title="Modo de cálculo de los días de vacaciones">
+                <option value="calendario">Calendario</option>
+                <option value="habiles">Días hábiles</option>
+            </select>
+        </div>
+        {{end}}
+    </fieldset>
+
+    <!-- Presupuesto (solo expedientes) -->
+    {{if eq $modulo "expedientes"}}
+    <fieldset class="card" data-fieldset="presupuesto">
+        <legend class="legend legend-amber"><i class="fas fa-coins mr-1"></i> Presupuesto</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
+            {{template "form_input_date_alpine" dict "Label" "Fecha Presupuesto Base" "Name" "fecha_presupuesto_base"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_presupuesto_base")}}
+            {{template "form_input_monto_alpine" dict "Label" "Presupuesto Base (USD)" "Name" "presupuesto_base_usd" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "presupuesto_base_usd")}}
+            {{template "form_input_number_alpine" dict "Label" "Tipo de Cambio" "Name" "tipo_cambio" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "tipo_cambio")}}
+            {{template "form_input_monto_alpine" dict "Label" "Presupuesto Base (Bs)" "Name" "presupuesto_base_bs" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "presupuesto_base_bs")}}
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Presupuesto (aprobacion_jd) -->
+    {{if eq $modulo "aprobacion_jd"}}
+    <fieldset class="card" data-fieldset="presupuesto">
+        <legend class="legend legend-amber"><i class="fas fa-coins mr-1"></i> Presupuesto Base</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
+            {{template "form_input_date_alpine" dict "Label" "Fecha Presupuesto Base" "Name" "fecha_presupuesto_base"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_presupuesto_base")}}
+            {{template "form_input_monto_alpine" dict "Label" "Presupuesto Base (Bs)" "Name" "presupuesto_base_bs" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "presupuesto_base_bs")}}
+            {{template "form_input_number_alpine" dict "Label" "Tipo de Cambio" "Name" "tipo_cambio" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "tipo_cambio")}}
+            {{template "form_input_monto_alpine" dict "Label" "Presupuesto Base (USD)" "Name" "presupuesto_base_usd" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "presupuesto_base_usd")}}
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Costos (recobros) -->
+    {{if eq $modulo "recobros"}}
+    <fieldset class="card" data-fieldset="costos">
+        <legend class="legend legend-amber"><i class="fas fa-coins mr-1"></i> Costos y Servicios</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+            {{template "form_input_monto_alpine" dict "Label" "Costo del Servicio ($)" "Name" "costo_servicio_usd" "Origen" "" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "costo_servicio_usd")}}
+            {{template "form_input_monto_alpine" dict "Label" "(-) Nota de Débito (Reverso)" "Name" "nota_debito_reverso" "Origen" "" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nota_debito_reverso")}}
+            {{template "form_input_monto_alpine" dict "Label" "Servicios" "Name" "servicios" "Origen" "" "Registro" .Registro "GridSpan" "md:col-span-2" "ExcelOrder" (excelOrder $modulo "servicios")}}
+            {{template "form_input_monto_alpine" dict "Label" "Beneficios" "Name" "beneficios" "Origen" "" "Registro" .Registro "GridSpan" "md:col-span-2" "ExcelOrder" (excelOrder $modulo "beneficios")}}
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Costos y Montos (valuaciones) -->
+    {{if eq $modulo "valuaciones"}}
+    <fieldset class="card" data-fieldset="costos">
+        <legend class="legend legend-amber"><i class="fas fa-coins mr-1"></i> Costos y Montos</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            {{template "form_input_monto_alpine" dict "Label" "Presupuesto Base (Bs)" "Name" "presupuesto_base_bs" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "presupuesto_base_bs")}}
+            {{template "form_input_monto_alpine" dict "Label" "Presupuesto Base (USD)" "Name" "presupuesto_base_usd" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "presupuesto_base_usd")}}
+            {{template "form_input_number_alpine" dict "Label" "Tipo de Cambio" "Name" "tipo_cambio" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "tipo_cambio")}}
+            {{template "form_input_number_alpine" dict "Label" "Monto Valuación" "Name" "monto_valuacion" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "monto_valuacion")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto Adjudicado (Bs)" "Name" "monto_adjudicado_bs" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "monto_adjudicado_bs")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto Adjudicado (USD)" "Name" "monto_adjudicado_usd" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "monto_adjudicado_usd")}}
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Costos (certificacion_bdu) -->
+    {{if eq $modulo "certificacion_bdu"}}
+    <fieldset class="card" data-fieldset="costos">
+        <legend class="legend legend-amber"><i class="fas fa-coins mr-1"></i> Costos y Montos Totales</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            {{template "form_input_monto_alpine" dict "Label" "Presupuesto Base Total ($)" "Name" "presupuesto_base_total_usd" "Origen" "" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "presupuesto_base_total_usd")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto Adjudicado Total ($)" "Name" "monto_adjudicado_total_usd" "Origen" "" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "monto_adjudicado_total_usd")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto del Contrato" "Name" "monto_contrato" "Origen" "" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "monto_contrato")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto Ejecutado" "Name" "monto_ejecutado" "Origen" "" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "monto_ejecutado")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto Pagado" "Name" "monto_pagado" "Origen" "" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "monto_pagado")}}
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Gestión y Firmas (expedientes) -->
+    {{if eq $modulo "expedientes"}}
+    <fieldset class="card" data-fieldset="gestion">
+        <legend class="legend legend-blue"><i class="fas fa-file-contract mr-1"></i> Gestión y Firmas</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            {{template "form_select_alpine" dict "Label" "Emisor / Remitente" "Name" "id_emisor" "CatalogName" "responsables" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_emisor")}}
+            {{template "form_select_alpine" dict "Label" "Receptor" "Name" "id_receptor" "CatalogName" "responsables" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_receptor")}}
+            {{template "form_select_alpine" dict "Label" "Estatus Detalle" "Name" "id_estatus" "CatalogName" "estatus_detalle" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_estatus")}}
+            {{template "form_input_date_alpine" dict "Label" "Fecha Recibido" "Name" "fecha_recibido"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_recibido")}}
+            {{template "form_input_date_alpine" dict "Label" "Fecha Devuelto" "Name" "fecha_devuelto"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_devuelto")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Acta Apertura" "Name" "nro_acta_apertura" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_acta_apertura")}}
+            {{template "form_input_spin_alpine" dict "Label" "Cant. Frentes" "Name" "cantidad_frentes" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "cantidad_frentes")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Resolución JD" "Name" "nro_resolucion_jd" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_resolucion_jd")}}
+        </div>
+    </fieldset>
+
+    <fieldset class="card" data-fieldset="adjudicacion">
+        <legend class="legend legend-emerald"><i class="fas fa-building mr-1"></i> Adjudicación</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            {{template "form_select_alpine" dict "Label" "Resultado Proceso" "Name" "id_resultado" "CatalogName" "resultado_proceso" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_resultado")}}
+            {{template "form_select_alpine" dict "Label" "Empresa Adjudicada" "LabelExpr" "mostrarFrentesAdicionales() ? nombreFrente(1) + ' - Empresa Adjudicada' : 'Empresa Adjudicada'" "Name" "id_empresa" "CatalogName" "empresas" "Catalogs" .Catalogs "Registro" .Registro "HiddenExpr" "mostrarFrentesAdicionales()" "DisabledExpr" "mostrarFrentesAdicionales()" "ExcelOrder" (excelOrder $modulo "id_empresa")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Contrato SICAC" "Name" "nro_contrato_sicac" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_contrato_sicac")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Contrato SAP" "Name" "nro_contrato_sap" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_contrato_sap")}}
+            {{template "form_input_tiempo_ejecucion_alpine" dict "ExcelOrder" (excelOrder $modulo "tiempo_ejecucion")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto Adjudicado (USD)" "LabelExpr" "mostrarFrentesAdicionales() ? nombreFrente(1) + ' - Monto Adjudicado (USD)' : 'Monto Adjudicado (USD)'" "Name" "monto_adjudicado_usd" "Registro" .Registro "HiddenExpr" "mostrarFrentesAdicionales()" "DisabledExpr" "mostrarFrentesAdicionales()" "ExcelOrder" (excelOrder $modulo "monto_adjudicado_usd")}}
+            {{template "form_input_monto_alpine" dict "Label" "Monto Adjudicado (Bs)" "LabelExpr" "mostrarFrentesAdicionales() ? nombreFrente(1) + ' - Monto Adjudicado (Bs)' : 'Monto Adjudicado (Bs)'" "Name" "monto_adjudicado_bs" "Registro" .Registro "HiddenExpr" "mostrarFrentesAdicionales()" "DisabledExpr" "mostrarFrentesAdicionales()" "ExcelOrder" (excelOrder $modulo "monto_adjudicado_bs")}}
+            {{template "form_input_date_alpine" dict "Label" "Fecha Firma Contrato" "Name" "fecha_firma_contrato"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_firma_contrato")}}
+        </div>
+    </fieldset>
+
+    {{$empresas := index .Catalogs "empresas"}}
+    <div id="frentes-adicionales-section" class="card md:col-span-2 lg:col-span-3 border border-emerald-500/30"
+         data-orden-excel="{{excelOrder $modulo "monto_adjudicado_usd"}}"
+         x-show="mostrarFrentesAdicionales()" x-cloak>
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-700/60 pb-3">
+            <div>
+                <h3 class="text-base font-semibold text-emerald-300"><i class="fas fa-code-branch mr-1"></i> Adjudicación por frentes</h3>
+                <p class="text-xs text-gray-400 mt-1">Los campos de cada frente son opcionales. Cada frente guarda sus propios montos en Bs o USD; se registran por separado.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs whitespace-nowrap"
+                    @click="frentesEnNumeros = !frentesEnNumeros"
+                    title="Alternar nombres de los frentes">
+                <i class="fas fa-sort-alpha-up mr-1" aria-hidden="true"></i>
+                <span x-text="frentesEnNumeros ? 'Usar nombres alfabéticos (A, B, C)' : 'Usar nombres numéricos (1, 2, 3)'"></span>
+            </button>
+        </div>
+        <div class="space-y-4 mt-4">
+            <article class="border border-gray-700/70 bg-gray-900/40 p-3">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <h4 class="font-semibold text-gray-200" x-text="nombreFrente(1)"></h4>
+                    <span class="text-xs text-gray-500">Opcional</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div>
+                        <label class="label" for="f-frente-1-id_empresa">Empresa Adjudicada</label>
+                        <select class="input" data-catalog-name="empresas" id="f-frente-1-id_empresa"
+                                name="id_empresa"
+                                :disabled="!mostrarFrentesAdicionales()"
+                                x-model="registro.id_empresa">
+                            <option value=""></option>
+                            {{range $empresas}}
+                            <option value="{{.ID}}">{{.Nombre}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="label" for="f-frente-1-monto_adjudicado_bs">Monto Adjudicado (Bs)</label>
+                        <input type="text" inputmode="decimal" class="input" x-currency
+                               id="f-frente-1-monto_adjudicado_bs"
+                               name="monto_adjudicado_bs"
+                               :disabled="!mostrarFrentesAdicionales()"
+                               :value="registro.monto_adjudicado_bs"
+                               @input="onMontoInput($event, '', 'monto_adjudicado_bs')">
+                    </div>
+                    <div>
+                        <label class="label" for="f-frente-1-monto_adjudicado_usd">Monto Adjudicado (USD)</label>
+                        <input type="text" inputmode="decimal" class="input" x-currency
+                               id="f-frente-1-monto_adjudicado_usd"
+                               name="monto_adjudicado_usd"
+                               :disabled="!mostrarFrentesAdicionales()"
+                               :value="registro.monto_adjudicado_usd"
+                               @input="onMontoInput($event, '', 'monto_adjudicado_usd')">
+                    </div>
+                </div>
+            </article>
+            <template x-for="frente in frentesAdicionales" :key="'frente-' + frente.orden">
+                <article class="border border-gray-700/70 bg-gray-900/40 p-3">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h4 class="font-semibold text-gray-200" x-text="nombreFrente(frente.orden)"></h4>
+                        <span class="text-xs text-gray-500">Opcional</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div>
+                            <label class="label" :for="'f-frente-' + frente.orden + '-id_empresa'">Empresa Adjudicada</label>
+                            <select class="input" data-catalog-name="empresas"
+                                    :id="'f-frente-' + frente.orden + '-id_empresa'"
+                                    :name="'frentes_adicionales_' + frente.orden + '_id_empresa'"
+                                    x-model="frente.id_empresa">
+                                <option value=""></option>
+                                {{range $empresas}}
+                                <option value="{{.ID}}">{{.Nombre}}</option>
+                                {{end}}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="label" :for="'f-frente-' + frente.orden + '-monto_adjudicado_bs'">Monto Adjudicado (Bs)</label>
+                            <input type="text" inputmode="decimal" class="input" x-currency
+                                   :id="'f-frente-' + frente.orden + '-monto_adjudicado_bs'"
+                                   :name="'frentes_adicionales_' + frente.orden + '_monto_adjudicado_bs'"
+                                   :value="frente.monto_adjudicado_bs"
+                                   @input="onFrenteMontoInput(frente, $event, 'bs')">
+                        </div>
+                        <div>
+                            <label class="label" :for="'f-frente-' + frente.orden + '-monto_adjudicado_usd'">Monto Adjudicado (USD)</label>
+                            <input type="text" inputmode="decimal" class="input" x-currency
+                                   :id="'f-frente-' + frente.orden + '-monto_adjudicado_usd'"
+                                   :name="'frentes_adicionales_' + frente.orden + '_monto_adjudicado_usd'"
+                                   :value="frente.monto_adjudicado_usd"
+                                   @input="onFrenteMontoInput(frente, $event, 'usd')">
+                        </div>
+                    </div>
+                </article>
+            </template>
+        </div>
+    </div>
+    <input type="hidden" id="f-frentes_adicionales_json" name="frentes_adicionales_json"
+           value="[]" x-effect="$el.value = serializarFrentesAdicionales()">
+    {{end}}
+
+    <!-- Trazabilidad (la mayoría de módulos) -->
+    {{if ne $modulo "expedientes"}}
+    <fieldset class="card" data-fieldset="trazabilidad">
+        <legend class="legend legend-blue"><i class="fas fa-file-contract mr-1"></i>
+            {{if eq $modulo "requisiciones"}}Control de Firmas y Entrega{{else}}Trazabilidad y Firmas{{end}}
+        </legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            {{if ne $modulo "reposos_medicos"}}
+            {{template "form_select_alpine" dict "Label" "Emisor" "Name" "id_emisor" "CatalogName" "responsables" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_emisor")}}
+            {{template "form_select_alpine" dict "Label" "Receptor" "Name" "id_receptor" "CatalogName" "responsables" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_receptor")}}
+            {{else}}
+            {{template "form_select_alpine" dict "Label" "Emisor" "Name" "id_emisor" "CatalogName" "responsables" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_emisor")}}
+            {{end}}
+            {{template "form_select_alpine" dict "Label" "Estatus Detalle" "Name" "id_estatus" "CatalogName" "estatus_detalle" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_estatus")}}
+            {{if eq $modulo "aprobacion_jd"}}
+            {{template "form_input_tiempo_ejecucion_alpine" dict "ExcelOrder" (excelOrder $modulo "tiempo_ejecucion")}}
+            {{end}}
+            {{if ne $modulo "reposos_medicos"}}
+            {{template "form_input_date_alpine" dict "Label" "Fecha Recibido" "Name" "fecha_recibido"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_recibido")}}
+            {{template "form_input_date_alpine" dict "Label" "Fecha Devuelto" "Name" "fecha_devuelto"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_devuelto")}}
+            {{else}}
+            {{template "form_input_date_alpine" dict "Label" "Fecha Recibido" "Name" "fecha_recibido"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "fecha_recibido")}}
+            {{end}}
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Recobros: periodos de ejecución (estilo cantidad de frentes) -->
+    {{if eq $modulo "recobros"}}
+    <input type="hidden" name="fecha_inicio" x-effect="$el.value = registro.fecha_inicio || ''">
+    <input type="hidden" name="fecha_final" x-effect="$el.value = registro.fecha_final || ''">
+    <input type="hidden" name="fechas_adicionales" x-effect="$el.value = registro.fechas_adicionales || ''">
+    <fieldset class="card" data-fieldset="periodos">
+        <legend class="legend legend-amber"><i class="fas fa-calendar-plus mr-1"></i> Periodos de Ejecución</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            <div data-orden-excel="{{excelOrder $modulo "fecha_inicio"}}">
+                <label class="label" for="f-cantidad_fechas">Cant. Fechas</label>
+                <div class="flex items-stretch">
+                    <input type="text" inputmode="numeric" id="f-cantidad_fechas"
+                           class="input border-r-0 flex-1 min-w-0"
+                           x-model="cantidadFechas" @change="_cambiarCantidadFechas()">
+                    <div class="flex flex-col">
+                        <button type="button" aria-label="Aumentar cantidad de fechas" @click="spinFechas(1)"
+                                class="flex-1 flex items-center justify-center px-2.5 text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-300 border border-gray-600 border-l-0 border-b-0 transition-colors">
+                            <i class="fas fa-plus leading-none"></i>
+                        </button>
+                        <button type="button" aria-label="Disminuir cantidad de fechas" @click="spinFechas(-1)"
+                                class="flex-1 flex items-center justify-center px-2.5 text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-300 border border-gray-600 border-l-0 transition-colors">
+                            <i class="fas fa-minus leading-none"></i>
+                        </button>
+                    </div>
+                </div>
+                <p class="text-[11px] text-gray-500 mt-1">Cada periodo guarda su propia fecha de inicio y final.</p>
+            </div>
+            <div class="md:col-span-2 lg:col-span-3 space-y-2" data-orden-excel="{{excelOrder $modulo "fecha_inicio"}}">
+                <template x-for="(f, i) in fechasAdicionales" :key="'fecha-periodo-' + i">
+                    <div class="border border-amber-500/30 bg-gray-900/40 p-3">
+                        <h4 class="font-semibold text-amber-300 text-sm mb-2" x-text="'Periodo ' + (i + 1)"></h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="label" :for="'f-fech-per-ini-' + i" x-text="'Fecha desde ' + (i + 1)"></label>
+                                <input type="date" class="input" :id="'f-fech-per-ini-' + i"
+                                       :value="f.fecha_inicio"
+                                       @focus="$el.dataset.previousValue = f.fecha_inicio || ''"
+                                       @input="if ($event.target.value && fechaCompletaOpcional($event.target.value)) { f.fecha_inicio = $event.target.value; sincronizarFechas(); }"
+                                       @change="const fv = $event.target.value; const invalida = $event.target.validity?.badInput || (fv && !fechaCompletaOpcional(fv)); if (invalida) { Alpine.store('toast').mostrar('Fecha incompleta o inválida; revisa el año', 'error'); } else { f.fecha_inicio = fv; sincronizarFechas(); validarFechas(); }">
+                            </div>
+                            <div>
+                                <label class="label" :for="'f-fech-per-fin-' + i" x-text="'Fecha hasta ' + (i + 1)"></label>
+                                <input type="date" class="input" :id="'f-fech-per-fin-' + i"
+                                       :value="f.fecha_final"
+                                       @focus="$el.dataset.previousValue = f.fecha_final || ''"
+                                       @input="if ($event.target.value && fechaCompletaOpcional($event.target.value)) { f.fecha_final = $event.target.value; sincronizarFechas(); }"
+                                       @change="const fv = $event.target.value; const invalida = $event.target.validity?.badInput || (fv && !fechaCompletaOpcional(fv)); if (invalida) { Alpine.store('toast').mostrar('Fecha incompleta o inválida; revisa el año', 'error'); } else { f.fecha_final = fv; sincronizarFechas(); validarFechas(); }">
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Valuaciones: Trazabilidad extra + Adjudicación -->
+    {{if eq $modulo "valuaciones"}}
+    <fieldset class="card" data-fieldset="adjudicacion">
+        <legend class="legend legend-emerald"><i class="fas fa-building mr-1"></i> Adjudicación</legend>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+            {{template "form_select_alpine" dict "Label" "Empresa Adjudicada" "Name" "id_empresa" "CatalogName" "empresas" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" (excelOrder $modulo "id_empresa")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Contrato SICAC" "Name" "nro_contrato_sicac" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_contrato_sicac")}}
+            {{template "form_input_text_alpine" dict "Label" "Nro. Contrato SAP" "Name" "nro_contrato_sap" "Registro" .Registro "ExcelOrder" (excelOrder $modulo "nro_contrato_sap")}}
+            {{template "form_input_tiempo_ejecucion_alpine" dict "ExcelOrder" (excelOrder $modulo "tiempo_ejecucion")}}
+            {{template "form_input_date_alpine" dict "Label" "Período Valuación Desde" "Name" "periodo_valuacion_desde"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "periodo_valuacion_desde")}}
+            {{template "form_input_date_alpine" dict "Label" "Período Valuación Hasta" "Name" "periodo_valuacion_hasta"  "Registro" .Registro "ExcelOrder" (excelOrder $modulo "periodo_valuacion_hasta")}}
+        </div>
+    </fieldset>
+    {{end}}
+
+    <!-- Observaciones (todos los módulos) -->
+    <fieldset class="card" data-fieldset="observaciones">
+        <legend class="legend legend-purple"><i class="fas fa-pencil-alt mr-1"></i> Observaciones</legend>
+        <div class="mt-3" data-orden-excel="{{excelOrder $modulo "observaciones"}}">
+            <label class="label" for="f-observaciones-automaticas">Cambios automáticos</label>
+            <textarea id="f-observaciones-automaticas" class="input text-xs field-readonly cursor-default" rows="3" readonly
+                      x-show="autoObs" x-model="autoObs"></textarea>
+        </div>
+        <div class="mt-2">
+            {{if eq $modulo "requisiciones"}}
+            <label class="label" for="f-observaciones_entrega">Observaciones de la Entrega</label>
+            <textarea id="f-observaciones_entrega" name="observaciones_entrega" rows="2" class="input" x-model="registro.observaciones_entrega"></textarea>
+            {{end}}
+            <div data-orden-excel="{{excelOrder $modulo "observaciones"}}">
+                <label class="label" for="f-observaciones">Observaciones (libre)</label>
+                <textarea id="f-observaciones" name="observaciones" rows="2" class="input" x-model="registro.observaciones"></textarea>
+            </div>
+        </div>
+        <div class="mt-2">
+            <div data-orden-excel="{{excelOrder $modulo "notas"}}">
+                <label class="label" for="f-notas">Notas</label>
+                <textarea id="f-notas" name="notas" rows="2" class="input" x-model="registro.notas"></textarea>
+            </div>
+        </div>
+    </fieldset>
+
+    <!-- Flat container for Excel order -->
+    <div id="excel-order-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" style="display: none;"></div>
+</div>
+
+{{template "form_buttons_alpine" dict "Registro" .Registro "Modulo" $modulo "IDColumna" $idColumna}}

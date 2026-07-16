@@ -1,0 +1,1791 @@
+<div id="gantt-chart-container" class="route-process-shell">
+    <div class="route-process-titlebar">
+        <div class="route-process-title">
+            <i class="fas fa-diagram-project" aria-hidden="true"></i>
+            <h1>RUTA DE<br class="route-process-title-break"> PROCESOS</h1>
+        </div>
+        <div class="route-history-actions" role="group" aria-label="Historial de Ruta de Procesos">
+            <button type="button" id="btn-ruta-undo" onclick="undoRutaProcesos()" class="btn btn-secondary btn-sm" {{if not .CanUndo}}disabled{{end}} title="Deshacer última acción de Ruta" aria-label="Deshacer última acción de Ruta"><i class="fas fa-rotate-left" aria-hidden="true"></i> Deshacer</button>
+            <button type="button" id="btn-ruta-redo" onclick="redoRutaProcesos()" class="btn btn-secondary btn-sm" {{if not .CanRedo}}disabled{{end}} title="Rehacer última acción de Ruta" aria-label="Rehacer última acción de Ruta"><i class="fas fa-rotate-right" aria-hidden="true"></i> Rehacer</button>
+        </div>
+    </div>
+
+    <!-- ─── Hoja Selector ─── -->
+    <fieldset class="route-sheet-selector">
+        <div class="route-section-heading"><i class="fas fa-file-lines" aria-hidden="true"></i><span>HOJA DE PROCESOS</span></div>
+        <div class="route-sheet-controls">
+            <select id="gantt-hoja-select" class="input flex-1 py-1 h-8" onchange="cambiarHoja()" title="Seleccionar Hoja de Procesos" aria-label="Seleccionar Hoja de Procesos">
+                {{range .Hojas}}
+                <option value="{{.ID}}" {{if eq .ID $.CurrentHoja.ID}}selected{{end}}>{{.Nombre}}</option>
+                {{else}}
+                <option value="0">Sin hojas</option>
+                {{end}}
+            </select>
+            <button onclick="toggleModal('crear-hoja-modal')" class="route-sheet-action route-sheet-action-primary" title="Nueva Hoja"><i class="fas fa-plus" aria-hidden="true"></i><span>Nueva Hoja</span></button>
+            <button onclick="eliminarHojaActual()" class="route-sheet-action route-sheet-action-danger" title="Eliminar Hoja"><i class="fas fa-trash" aria-hidden="true"></i><span>Eliminar Hoja</span></button>
+        </div>
+    </fieldset>
+
+    <!-- ─── Bloques de Juntas ─── -->
+    <div id="juntas-container" class="space-y-8">
+        {{$root := .}}
+        {{range $j := .Juntas}}
+        <fieldset class="junta-block route-junta-block" data-junta-id="{{$j.ID}}">
+            <div class="route-junta-heading">
+                <div class="route-junta-name"><i class="fas fa-users" aria-hidden="true"></i><span>{{$j.Nombre}}: {{$j.Numero}}</span></div>
+                <div class="route-junta-actions">
+                    <button onclick="eliminarJunta('{{$j.ID}}')" class="route-junta-delete" title="Eliminar junta">Eliminar junta</button>
+                </div>
+            </div>
+            <!-- ↕ Tabla de datos de la Junta (editable) -->
+            <div class="route-junta-fields">
+                <div>
+                    <label class="label">REF</label>
+                    <input type="text" name="nombre" class="input junta-nombre" value="{{$j.Nombre}}" placeholder="Nombre de la junta" autocomplete="off" spellcheck="false" aria-label="Nombre de la junta">
+                </div>
+                <div>
+                    <label class="label">Nº Reunión</label>
+                    <input type="text" class="input junta-numero" value="{{$j.Numero}}" title="Número de reunión" aria-label="Número de reunión" placeholder="Número">
+                </div>
+                <div>
+                    <label class="label">Consecutiva</label>
+                    <input type="number" class="input junta-consecutiva" value="{{$j.Consecutiva}}" title="Consecutiva" aria-label="Consecutiva" placeholder="Consecutiva">
+                </div>
+                <div>
+                    <label class="label">Fecha</label>
+                    <input type="date" class="input junta-fecha" value="{{$j.Fecha}}" title="Fecha de junta" aria-label="Fecha de junta" placeholder="YYYY-MM-DD">
+                </div>
+            </div>
+            <!-- ↕ Selección múltiple y Exportar -->
+            <div class="route-multi-toolbar" data-junta="{{$j.ID}}">
+                <div class="flex items-center gap-2">
+                    <button type="button" class="route-multi-toggle" onclick="toggleModoMulti('{{$j.ID}}', this)" title="Selección múltiple">Selección múltiple</button>
+                    <span class="route-multi-extras hidden" data-junta="{{$j.ID}}">
+                        <span class="route-multi-info" id="route-multi-info-{{$j.ID}}">0 días</span>
+                        <select id="route-multi-leyenda-{{$j.ID}}" class="route-multi-select" onchange="cambioLeyendaMulti('{{$j.ID}}')" aria-label="Leyenda para aplicar a los días seleccionados" title="Seleccionar leyenda para asignar"></select>
+                        <button type="button" class="route-multi-apply" id="route-multi-aplicar-{{$j.ID}}" onclick="aplicarMulti('{{$j.ID}}')" title="Aplicar leyenda" disabled>Aplicar</button>
+                        <button type="button" class="route-multi-clear" id="route-multi-limpiar-{{$j.ID}}" onclick="limpiarMulti('{{$j.ID}}')" title="Limpiar leyendas" disabled>Limpiar</button>
+                    </span>
+                </div>
+                <button type="button" id="btn-ruta-exportar-{{$j.ID}}" onclick="exportarRutaPNG()" class="btn btn-secondary btn-sm ml-auto" title="Exportar la tabla completa a PNG" aria-label="Exportar la tabla completa de Ruta a PNG"><i class="fas fa-file-image mr-1" aria-hidden="true"></i> Exportar</button>
+            </div>
+            <!-- ↕ Gantt: 3 bloques independientes -->
+            <div class="route-gantt-layout">
+
+                <!-- Bloque izquierdo: # + PROCESO (fijo, sin scroll) -->
+                <div class="route-gantt-left">
+                    <table class="gantt-left-table gantt-table text-xs">
+                        <thead>
+                            <tr><th scope="col" class="gantt-col-num" rowspan="4">#</th><th scope="col" class="gantt-col-process" rowspan="4">PROCESO</th></tr>
+                            <tr></tr>
+                            <tr></tr>
+                            <tr></tr>
+                        </thead>
+                        <tbody>
+                            {{range $p := $root.Procesos}}
+                            {{if eq $p.IDJunta $j.ID}}
+                            <tr class="border-b border-gray-700/60">
+                                <td class="gantt-col-num text-xs">{{$p.Numero}}</td>
+                                <th scope="row" class="gantt-col-process text-xs text-left py-1 truncate" title="{{$p.Proceso}}">
+                                    <span class="route-process-name">{{$p.Proceso}}</span>
+                                    <button type="button" onclick="eliminarProceso('{{$p.ID}}')" class="route-process-delete" title="Eliminar proceso">Eliminar proceso</button>
+                                </th>
+                            </tr>
+                            {{end}}
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Bloque central: celdas de días (único que tiene scroll horizontal) -->
+                <div class="route-gantt-scroll">
+                    <table class="gantt-table text-xs text-gray-300" data-junta="{{$j.ID}}">
+                        <thead>
+                            {{/* desde */}}
+                            <tr>
+                                {{range $s := $root.Semanas}}
+                                {{if eq $s.IDJunta $j.ID}}
+                                <th scope="colgroup" colspan="{{len $s.Dias}}" class="gantt-week-subheader text-center">desde {{fechaEsp $s.FechaInicio}}</th>
+                                {{end}}
+                                {{end}}
+                            </tr>
+                            {{/* al */}}
+                            <tr>
+                                {{range $s := $root.Semanas}}
+                                {{if eq $s.IDJunta $j.ID}}
+                                <th scope="colgroup" colspan="{{len $s.Dias}}" class="gantt-week-subheader text-center">al {{fechaEsp $s.FechaFin}}</th>
+                                {{end}}
+                                {{end}}
+                            </tr>
+                            {{/* Semanas */}}
+                            <tr>
+                                {{range $s := $root.Semanas}}
+                                {{if eq $s.IDJunta $j.ID}}
+                                <th scope="colgroup" colspan="{{len $s.Dias}}" class="gantt-week-header text-[10px]">SEMANA {{$s.Numero}}</th>
+                                {{end}}
+                                {{end}}
+                            </tr>
+                            {{/* Días dinámicos según DiasNombres */}}
+                            <tr>
+                                {{range $s := $root.Semanas}}
+                                {{if eq $s.IDJunta $j.ID}}
+                                {{range $dn := $s.DiasNombres}}
+                                <th scope="col" class="gantt-day-header gantt-col-day">{{$dn}}</th>
+                                {{end}}
+                                {{end}}
+                                {{end}}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{range $p := $root.Procesos}}
+                            {{if eq $p.IDJunta $j.ID}}
+                            <tr class="border-b border-gray-700/60">
+                                {{range $s := $root.Semanas}}
+                                {{if eq $s.IDJunta $j.ID}}
+                                {{range $d := $s.Dias}}
+                                <td class="gantt-col-day gantt-cell-empty cursor-pointer" data-proc="{{$p.ID}}" data-fecha="{{$d}}"><button type="button" class="gantt-cell-trigger" onclick="clicCelda(event)" aria-label="Editar cronograma del proceso {{$p.Numero}}, {{$p.Proceso}}, para la fecha {{$d}}"><span class="text-gray-600" aria-hidden="true">·</span></button></td>
+                                {{end}}
+                                {{end}}
+                                {{end}}
+                            </tr>
+                            {{end}}
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Bloque derecho: acciones de semanas (fijo, sin scroll) -->
+                <div class="route-gantt-right" role="group" aria-label="Acciones de semanas para la junta {{$j.Nombre}} número {{$j.Numero}}">
+                    <button type="button" onclick="agregarSemana('{{$j.ID}}')" class="btn btn-secondary btn-sm text-teal-300" title="Añadir semanas" aria-label="Añadir semanas a la junta {{$j.Nombre}} número {{$j.Numero}}">Añadir semanas</button>
+                    <button type="button" onclick="abrirEliminarSemanas('{{$j.ID}}')" class="btn btn-danger btn-sm" title="Eliminar semanas" aria-label="Eliminar semanas de la junta {{$j.Nombre}} número {{$j.Numero}}">Eliminar semanas</button>
+                </div>
+
+            </div>
+            <div class="route-add-process-wrap">
+                <button onclick="agregarProceso('{{$j.ID}}')" class="route-add-process" title="Añadir proceso">
+                    <i class="far fa-plus-square mr-2" aria-hidden="true"></i> AÑADIR PROCESO
+                </button>
+            </div>
+
+            <!-- ↕ Leyendas -->
+            <fieldset class="route-legends-panel">
+                <div class="route-legends-heading">
+                    <div class="route-section-heading"><i class="fas fa-palette" aria-hidden="true"></i><span>LEYENDAS DE<br>CONTROL</span></div>
+                    <button onclick="abrirCrearLeyenda('{{$j.ID}}')" class="route-add-legend" title="Añadir leyenda"><i class="fas fa-plus mr-2" aria-hidden="true"></i> AÑADIR<br>LEYENDA</button>
+                </div>
+                <div class="route-legends-grid" id="leyendas-junta-{{$j.ID}}">
+                    {{range $jl := $root.JuntaLegend}}
+                    {{if eq $jl.IDJunta $j.ID}}
+                    {{range $l := $root.Legend}}
+                    {{if eq $l.ID $jl.IDLeyenda}}
+                    <div class="route-legend-item" data-leyenda-id="{{$l.ID}}"{{if $l.Bloqueado}} title="Leyenda bloqueada: no se puede editar ni eliminar"{{end}}>
+                        <div class="route-legend-color" data-color="{{$l.Color}}" title="Color: {{$l.Color}}" aria-label="Color de la leyenda {{$l.Nombre}}"></div>
+                        <span class="route-legend-name" title="{{$l.Nombre}}">{{$l.Nombre}}</span>
+                        {{if $l.Bloqueado}}<span class="text-[10px] font-bold text-amber-600" title="Leyenda bloqueada">BLOQUEADA</span>{{end}}
+                        <div class="route-legend-actions">
+                            <button onclick="moverLeyenda('{{$j.ID}}', '{{$l.ID}}', -1)" class="btn-icon" title="Subir"><i class="fas fa-chevron-up"></i></button>
+                            <button onclick="moverLeyenda('{{$j.ID}}', '{{$l.ID}}', 1)" class="btn-icon" title="Bajar"><i class="fas fa-chevron-down"></i></button>
+                            {{if $l.Bloqueado}}
+                            <button onclick="toggleBloquearLeyenda('{{$l.ID}}')" class="btn-icon" title="Desbloquear leyenda" aria-label="Desbloquear leyenda {{$l.Nombre}}"><i class="fas fa-lock" aria-hidden="true"></i></button>
+                            {{else}}
+                            <button onclick="editarLeyenda('{{$l.ID}}', '{{$l.Nombre}}', '{{$l.Color}}')" class="btn-icon" title="Editar"><i class="fas fa-pen"></i></button>
+                            <button onclick="toggleBloquearLeyenda('{{$l.ID}}')" class="btn-icon" title="Bloquear"><i class="fas fa-unlock"></i></button>
+                            <button onclick="eliminarLeyenda('{{$l.ID}}')" class="btn-icon" title="Eliminar"><i class="fas fa-times"></i></button>
+                            {{end}}
+                        </div>
+                    </div>
+                    {{end}}
+                    {{end}}
+                    {{end}}
+                    {{end}}
+                </div>
+            </fieldset>
+        </fieldset>
+        {{end}}
+    </div>
+
+    <!-- ─── Botón Nueva Junta ─── -->
+    {{if .CurrentHoja}}
+    <div class="route-new-junta-wrap">
+        <button onclick="crearJunta()" class="route-new-junta"><i class="far fa-plus-square mr-2" aria-hidden="true"></i> NUEVA<br>JUNTA</button>
+    </div>
+    {{end}}
+</div>
+
+<!-- ═══ Modales ═══ -->
+
+<!-- Crear Hoja -->
+<div id="crear-hoja-modal" class="app-route-modal hidden fixed inset-0 z-50 flex items-center justify-center p-4" onclick="if(event.target===event.currentTarget) toggleModal('crear-hoja-modal')">
+    <div class="relative modal-content w-full max-w-sm">
+        <div class="modal-panel-header">
+            <h3><i class="fas fa-layer-group mr-2"></i>Nueva Hoja</h3>
+            <button onclick="toggleModal('crear-hoja-modal')" class="btn-icon text-gray-400 hover:text-white" title="Cerrar modal" aria-label="Cerrar modal de nueva hoja"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body route-modal-body space-y-4">
+            <div>
+                <label class="label">Nombre del Mes</label>
+                <input type="text" id="nueva-hoja-nombre" class="input" placeholder="Ej: Junio 2026">
+            </div>
+        </div>
+        <div class="modal-panel-footer flex justify-end">
+            <button onclick="crearHoja()" class="btn btn-primary">Crear Hoja</button>
+        </div>
+    </div>
+</div>
+
+<!-- Editar/Crear Leyenda -->
+<div id="crear-leyenda-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onclick="if(event.target===event.currentTarget) toggleModal('crear-leyenda-modal')">
+    <div class="relative modal-content w-full max-w-sm">
+        <div class="modal-panel-header">
+            <h3 class="text-sm font-bold text-teal-400"><i class="fas fa-palette mr-2"></i><span id="leyenda-modal-title">Nueva Leyenda</span></h3>
+            <button onclick="toggleModal('crear-leyenda-modal')" class="btn-icon text-gray-400 hover:text-white" title="Cerrar modal" aria-label="Cerrar modal de leyenda"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body space-y-4">
+            <input type="hidden" id="editar-leyenda-id">
+            <div>
+                <label class="label">Nombre</label>
+                <input type="text" id="leyenda-nombre" class="input" placeholder="Ej: EN ESPERA">
+            </div>
+            <div>
+                <label class="label">Color</label>
+                <div class="leyenda-color-wrap mt-1">
+                    <input type="color" id="leyenda-color" class="input" value="#FFFFFF" title="Color de leyenda" aria-label="Color de leyenda">
+                </div>
+            </div>
+            <div>
+                <label class="label">Ámbito</label>
+                <select id="leyenda-ambito" class="input" title="Ámbito de leyenda" aria-label="Ámbito de leyenda">
+                    <option value="junta">Esta junta</option>
+                    <option value="hoja">Esta hoja</option>
+                    <option value="global">Global</option>
+                </select>
+            </div>
+            <div id="leyenda-bloquear-wrap" class="hidden">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="leyenda-bloqueado" class="exp-col">
+                    <span class="text-xs text-gray-300">Bloqueada (no se puede eliminar)</span>
+                </label>
+            </div>
+        </div>
+        <div class="modal-panel-footer flex justify-end">
+            <button onclick="guardarLeyenda()" class="btn btn-primary"><i class="fas fa-check mr-1"></i> Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Eliminar Semanas -->
+<div id="eliminar-semanas-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onclick="if(event.target===event.currentTarget) toggleModal('eliminar-semanas-modal')">
+    <div class="relative modal-content w-full max-w-sm">
+        <div class="modal-panel-header">
+            <h3 class="text-sm font-bold text-red-400"><i class="fas fa-calendar-minus mr-2"></i>Eliminar Semanas</h3>
+            <button onclick="toggleModal('eliminar-semanas-modal')" class="btn-icon text-gray-400 hover:text-white" title="Cerrar modal" aria-label="Cerrar modal de eliminar semanas"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="eliminar-semanas-body" class="modal-body space-y-3">
+            <!-- Renderizado por JS -->
+        </div>
+        <div class="modal-panel-footer flex justify-end gap-2">
+            <button onclick="toggleModal('eliminar-semanas-modal')" class="btn btn-secondary text-xs">Cancelar</button>
+            <button onclick="eliminarSemanasConfirmar()" class="btn btn-danger text-xs"><i class="fas fa-trash mr-1"></i> Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Agregar Semana -->
+<div id="agregar-semana-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onclick="if(event.target===event.currentTarget) toggleModal('agregar-semana-modal')">
+    <div class="relative modal-content w-full max-w-sm">
+        <div class="modal-panel-header">
+            <h3 class="text-sm font-bold text-teal-400"><i class="fas fa-calendar-plus mr-2"></i>Nueva Semana</h3>
+            <button onclick="toggleModal('agregar-semana-modal')" class="btn-icon text-gray-400 hover:text-white" title="Cerrar modal" aria-label="Cerrar modal de nueva semana"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body space-y-4">
+            <input type="hidden" id="nueva-semana-junta">
+            <p class="text-xs text-gray-400">La semana empieza el <strong>lunes</strong> y termina el <strong>viernes</strong>.</p>
+            <div>
+                <label class="label">Desde</label>
+                <input type="date" id="nueva-semana-inicio" class="input" title="Fecha de inicio" aria-label="Fecha de inicio" placeholder="YYYY-MM-DD">
+            </div>
+            <div>
+                <label class="label">Hasta</label>
+                <input type="date" id="nueva-semana-fin" class="input" title="Fecha de fin" aria-label="Fecha de fin" placeholder="YYYY-MM-DD">
+            </div>
+        </div>
+        <div class="modal-panel-footer flex justify-end">
+            <button onclick="guardarSemana()" class="btn btn-primary">Confirmar Semana</button>
+        </div>
+    </div>
+</div>
+
+<!-- Cronograma Modal -->
+<div id="crono-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onclick="if(event.target===event.currentTarget) toggleModal('crono-modal')">
+    <div class="relative modal-content w-full max-w-sm">
+        <div class="modal-panel-header">
+            <h3 class="text-sm font-bold text-teal-400"><i class="fas fa-calendar-day mr-2"></i>Día <span id="crono-dia-label"></span></h3>
+            <button onclick="cerrarCronoModal()" class="btn-icon text-gray-400 hover:text-white" title="Cerrar modal" aria-label="Cerrar modal de cronograma"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div class="modal-body space-y-4"><input type="hidden" id="crono-proc-id">
+            <input type="hidden" id="crono-fecha">
+
+            <div id="crono-entries-list" class="space-y-2">
+                <!-- Renderizado por JS -->
+            </div>
+
+            <div class="border-t border-gray-700 pt-3 space-y-2">
+                <label class="label">Agregar etapa</label>
+                <div class="flex gap-2">
+                    <select id="crono-status-select" class="input flex-1" title="Seleccionar etapa" aria-label="Seleccionar etapa">
+                        <option value="">Seleccionar...</option>
+                    </select>
+                </div>
+                <textarea id="crono-nota" class="input" rows="2" placeholder="Detalle (opcional)"></textarea>
+                <button onclick="guardarCronoDia()" class="btn btn-primary text-xs w-full"><i class="fas fa-plus mr-1"></i> Agregar</button>
+            </div>
+        </div>
+        <div class="modal-panel-footer flex justify-end">
+            <button onclick="cerrarCronoModal()" class="btn btn-secondary text-xs">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+
+
+<script id="ruta-data-json" type="application/json">{{jsonEncode .}}</script>
+<script>
+(function() {
+    const data = JSON.parse(document.getElementById('ruta-data-json').textContent || '{}');
+    const { hojas, current_hoja, juntas, current_junta, semanas, procesos, legend, junta_legend } = data;
+
+    var currentHojaId = (current_hoja && current_hoja.id) || 0;
+    var _editingLeyendaId = null;
+    var _editingJuntaId = null;
+    function routeUndoRedo(url) {
+        return jsonPost(url, '').then(function(res) {
+            if (res.success) { if (window.Alpine && res.action) Alpine.store('toast').success((url.indexOf('redo') >= 0 ? 'Se rehizo: ' : 'Se deshizo: ') + res.action); reload(); return true; }
+            AppUI.error(res.error || 'No se pudo completar la acción.');
+            return false;
+        });
+    }
+    window.undoRutaProcesos = function() { return routeUndoRedo('/api/ruta-procesos-undo'); };
+    window.redoRutaProcesos = function() { return routeUndoRedo('/api/ruta-procesos-redo'); };
+
+    // ─── Utilitarios ───
+    window.toggleModal = function(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden');
+    };
+
+    function esc(v) {
+        if (v == null) return '';
+        return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function jsonPost(url, body) {
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body
+        }).then(function(r) {
+            if (!r.ok) throw new Error('El servidor respondió con estado ' + r.status + '.');
+            return r.json();
+        }).catch(function(error) {
+            return { success: false, error: error.message || 'Error de conexión.' };
+        });
+    }
+
+    function reload() {
+        var contenedor = document.getElementById('ruta-contenido');
+        var scrollTop = contenedor ? contenedor.scrollTop : 0;
+        var scrollsIzq = [];
+        if (contenedor) {
+            contenedor.querySelectorAll('.route-gantt-scroll').forEach(function(s) { scrollsIzq.push(s.scrollLeft); });
+        }
+        htmx.ajax('GET', '/api/ruta-procesos?hoja=' + currentHojaId, '#ruta-contenido').then(function() {
+            // El swap ya terminó: los elementos del partial nuevo existen
+            var nuevo = document.getElementById('ruta-contenido');
+            if (!nuevo) return;
+            nuevo.scrollTop = scrollTop;
+            nuevo.querySelectorAll('.route-gantt-scroll').forEach(function(s, i) {
+                if (scrollsIzq[i] !== undefined) s.scrollLeft = scrollsIzq[i];
+            });
+        });
+    }
+
+    // El historial persistente de Ruta se gestiona exclusivamente en Go/SQLite.
+    function recordAction() {}
+    function pushRouteHistory() {}
+
+    // ─── Hoja ───
+    window.cambiarHoja = function() {
+        var val = document.getElementById('gantt-hoja-select');
+        if (!val) return;
+        currentHojaId = parseInt(val.value) || 0;
+        reload();
+    };
+
+    window.eliminarHojaActual = async function() {
+        if (!currentHojaId || !await AppUI.confirm({ message: '¿Eliminar esta hoja y TODAS sus juntas?', tone: 'danger', confirmLabel: 'Eliminar hoja' })) return;
+        jsonPost('/api/ruta-procesos-hoja-eliminar', 'id=' + currentHojaId).then(function(res) {
+            if (res.success) { pushRouteHistory({ type: 'hoja-eliminar', id: currentHojaId }); reload(); }
+            else AppUI.error(res.error || 'No se pudo eliminar la hoja.');
+        });
+    };
+
+    window.crearHoja = function() {
+        var nombre = document.getElementById('nueva-hoja-nombre').value.trim();
+        if (!nombre) { AppUI.warning('Ingresa un nombre para la hoja.'); return; }
+        jsonPost('/api/ruta-procesos-hoja-crear', 'nombre=' + encodeURIComponent(nombre)).then(function(res) {
+            if (res.success) {
+                pushRouteHistory({ type: 'hoja-crear', id: parseInt(res.id), nombre: nombre });
+                toggleModal('crear-hoja-modal');
+                currentHojaId = parseInt(res.id);
+                reload();
+            } else AppUI.error(res.error || 'No se pudo crear la hoja.');
+        });
+    };
+
+    // ─── Junta ───
+    function etiquetaCampoJunta(campo) {
+        if (campo === 'nombre') return 'REF';
+        if (campo === 'numero') return 'Número de reunión';
+        if (campo === 'consecutiva') return 'Consecutiva';
+        return 'Fecha de junta';
+    }
+
+    function actualizarEncabezadoJunta(block) {
+        var span = block.querySelector('.route-junta-name span');
+        var nombre = block.querySelector('.junta-nombre');
+        var numero = block.querySelector('.junta-numero');
+        if (!span || !nombre || !numero) return;
+        span.textContent = nombre.value.trim() + ': ' + numero.value.trim();
+    }
+
+    window.guardarJuntaCampo = function(juntaId, input, ev) {
+        if (juntaId != null) juntaId = parseInt(juntaId, 10);
+        if (!input || !input.closest || !juntaId) return;
+        var block = input.closest('.junta-block');
+        if (!block) return;
+        var campo;
+        if (input.name === 'nombre') campo = 'nombre';
+        else if (input.classList.contains('junta-numero')) campo = 'numero';
+        else if (input.classList.contains('junta-consecutiva')) campo = 'consecutiva';
+        else if (input.classList.contains('junta-fecha')) campo = 'fecha';
+        else return;
+        var valor = input.value.trim();
+        if (valor === String(input.defaultValue).trim()) return; // Sin cambios: ni POST ni toast
+
+        jsonPost('/api/ruta-procesos-junta-actualizar', 'id=' + juntaId + '&field=' + campo + '&value=' + encodeURIComponent(valor)).then(function(res) {
+            if (res.success) {
+                if (window.Alpine) Alpine.store('toast').success(etiquetaCampoJunta(campo) + ' guardado');
+                input.defaultValue = input.value;
+                if (campo === 'nombre' || campo === 'numero') actualizarEncabezadoJunta(block);
+            } else AppUI.error(res.error || 'No se pudo guardar el campo.');
+        });
+    };
+
+    window.guardarJunta = function(id, btn) {
+        var block = document.querySelector('.junta-block[data-junta-id="' + id + '"]');
+        if (!block) return;
+        var campos = ['nombre', 'numero', 'consecutiva', 'fecha'];
+        var pendientes = campos.filter(function(campo) {
+            var input = block.querySelector('.junta-' + campo);
+            return input && input.value.trim() !== String(input.defaultValue).trim();
+        });
+        if (!pendientes.length) return; // Nada cambió: sin POST ni toast
+
+        // El backend acepta un campo por petición (field/value); se envían
+        // secuencialmente solo los campos modificados y sin reload().
+        var fallo = null;
+        var secuencia = pendientes.reduce(function(promise, campo) {
+            return promise.then(function() {
+                if (fallo) return;
+                var input = block.querySelector('.junta-' + campo);
+                return jsonPost('/api/ruta-procesos-junta-actualizar', 'id=' + id + '&field=' + campo + '&value=' + encodeURIComponent(input.value.trim())).then(function(res) {
+                    if (res.success) { input.value = input.value.trim(); input.defaultValue = input.value; }
+                    else fallo = res.error || 'No se pudo guardar la junta.';
+                });
+            });
+        }, Promise.resolve());
+
+        secuencia.then(function() {
+            if (fallo) { AppUI.error(fallo); return; }
+            if (window.Alpine) Alpine.store('toast').success('Junta guardada');
+            actualizarEncabezadoJunta(block);
+        });
+    };
+
+    document.querySelectorAll('.route-junta-fields input').forEach(function(input) {
+        input.addEventListener('change', function(ev) {
+            var block = ev.target.closest('.junta-block');
+            if (block) {
+                var juntaId = parseInt(block.dataset.juntaId);
+                if (juntaId) guardarJuntaCampo(juntaId, ev.target, ev);
+            }
+        });
+    });
+
+    window.eliminarJunta = async function(id) {
+        if (!await AppUI.confirm({ message: '¿Eliminar esta junta y todos sus procesos?', tone: 'danger', confirmLabel: 'Eliminar junta' })) return;
+        var junta = juntas.find(function(j){ return j.id === id; });
+        jsonPost('/api/ruta-procesos-junta-eliminar', 'id=' + id).then(function(res) {
+            if (res.success) { recordAction({ type: 'junta-eliminar', id: id, idHoja: junta ? junta.id_hoja : currentHojaId, nombre: junta ? junta.nombre : 'JUNTA DIRECTIVA', numero: junta ? junta.numero : 0, consecutiva: junta ? junta.consecutiva : 0, fecha: junta ? junta.fecha : '' }); reload(); }
+            else AppUI.error(res.error || 'No se pudo eliminar la junta.');
+        });
+    };
+
+    window.crearJunta = function() {
+        var hoy = new Date().toISOString().slice(0,10);
+        var numero = (juntas.length + 1);
+        jsonPost('/api/ruta-procesos-junta-crear', 'id_hoja=' + currentHojaId + '&numero=' + numero + '&consecutiva=0&fecha=' + hoy + '&nombre=' + encodeURIComponent('JUNTA DIRECTIVA')).then(function(res) {
+            if (res.success) {
+                recordAction({ type: 'junta-crear', id: parseInt(res.id), idHoja: currentHojaId, numero: numero, consecutiva: 0, fecha: hoy, nombre: 'JUNTA DIRECTIVA' });
+                if (window.Alpine) Alpine.store('toast').success('Junta creada');
+                reload();
+            }
+            else AppUI.error(res.error || 'No se pudo crear la junta.');
+        });
+    };
+
+    // ─── Expandir/Colapsar proceso (nombre completo) ───
+    // Al expandir un proceso, la tabla izquierda y la central son tablas
+    // separadas: se sincroniza la altura de la fila equivalente de la otra
+    // tabla para que no se desalineen.
+    function sincronizarAlturaFila(th) {
+        var tr = th.closest ? th.closest('tr') : null;
+        if (!tr || !tr.parentNode || !tr.parentNode.rows) return;
+        var filaIndex = Array.prototype.indexOf.call(tr.parentNode.rows, tr);
+        if (filaIndex < 0) return;
+        var layout = th.closest ? th.closest('.route-gantt-layout') : null;
+        if (!layout) return;
+        var filaIzq = layout.querySelector('.gantt-left-table tbody tr:nth-child(' + (filaIndex + 1) + ')');
+        var filaCen = layout.querySelector('.route-gantt-scroll .gantt-table tbody tr:nth-child(' + (filaIndex + 1) + ')');
+        if (!filaIzq || !filaCen) return;
+        if (!th.classList.contains('expandido')) {
+            // Colapsado: altura automática (48px de la fila de días)
+            filaIzq.style.height = '';
+            filaCen.style.height = '';
+            return;
+        }
+        // Medir el contenido real: el nombre envuelto (span) + el padding del
+        // th expandido (16px = 0.5rem x2), y el mayor alto de las celdas de la
+        // fila central.
+        var span = th.querySelector('.route-process-name');
+        var altoIzq = span ? span.scrollHeight + 16 : th.scrollHeight;
+        var altoCen = 48;
+        var celdasCen = filaCen.querySelectorAll('td.gantt-col-day');
+        celdasCen.forEach(function(td) { if (td.scrollHeight > altoCen) altoCen = td.scrollHeight; });
+        var alto = Math.max(altoIzq, altoCen, 48);
+        filaIzq.style.height = alto + 'px';
+        filaCen.style.height = alto + 'px';
+    }
+
+    window.toggleExpandirProceso = function(th) {
+        if (!th || !th.classList) return;
+        var expandido = th.classList.toggle('expandido');
+        if (expandido) {
+            // La medición necesita el reflow del nombre envuelto.
+            requestAnimationFrame(function() { sincronizarAlturaFila(th); });
+        } else {
+            sincronizarAlturaFila(th);
+        }
+    };
+
+    document.querySelectorAll('.gantt-left-table .gantt-col-process').forEach(function(th) {
+        th.addEventListener('click', function(ev) {
+            if (ev.target.closest && ev.target.closest('.route-process-delete')) return;
+            toggleExpandirProceso(th);
+        });
+    });
+
+    // ─── Semanas ───
+    window.agregarSemana = function(idJunta) {
+        if (idJunta != null) idJunta = parseInt(idJunta, 10);
+        // Pre-calcular fecha consecutiva a la última semana o desde la junta actual
+        var juntaSemanas = semanas.filter(function(s) { return s.id_junta === idJunta; });
+        var ultima = juntaSemanas[juntaSemanas.length - 1];
+
+        var baseDate = new Date();
+        var juntaInput = document.querySelector('.junta-block[data-junta-id="'+idJunta+'"] .junta-fecha');
+        if (juntaInput && juntaInput.value) {
+            baseDate = new Date(juntaInput.value + 'T12:00:00');
+        }
+
+        var lunes = new Date(baseDate);
+        if (ultima) {
+            lunes = new Date(ultima.fecha_fin + 'T12:00:00');
+            lunes.setDate(lunes.getDate() + 1);
+            while (lunes.getDay() !== 1) { // Buscar próximo lunes
+                lunes.setDate(lunes.getDate() + 1);
+            }
+        } else {
+            var day = lunes.getDay();
+            var diffLunes = day === 0 ? -6 : 1 - day;
+            lunes.setDate(lunes.getDate() + diffLunes);
+        }
+
+        var viernes = new Date(lunes);
+        viernes.setDate(lunes.getDate() + 4);
+
+        document.getElementById('nueva-semana-junta').value = idJunta;
+        document.getElementById('nueva-semana-inicio').value = lunes.toISOString().slice(0,10);
+        var finInput = document.getElementById('nueva-semana-fin');
+        finInput.value = viernes.toISOString().slice(0,10);
+        // Restricciones de rango: hasta >= desde y hasta <= desde + 4 días
+        finInput.min = lunes.toISOString().slice(0,10);
+        var maxFin = new Date(lunes);
+        maxFin.setDate(maxFin.getDate() + 4);
+        finInput.max = maxFin.toISOString().slice(0,10);
+        toggleModal('agregar-semana-modal');
+    };
+
+    var inputInicioSemana = document.getElementById('nueva-semana-inicio');
+    if (inputInicioSemana) {
+        inputInicioSemana.addEventListener('change', function() {
+            var finInput = document.getElementById('nueva-semana-fin');
+            var v = inputInicioSemana.value;
+            if (!v) return;
+            var d = new Date(v + 'T12:00:00');
+            if (isNaN(d.getTime())) return;
+            if (d.getDay() === 0 || d.getDay() === 6) {
+                AppUI.warning('Las semanas van de lunes a viernes.');
+                inputInicioSemana.value = '';
+                if (finInput) finInput.value = '';
+                return;
+            }
+            if (!finInput) return;
+            var max = new Date(d);
+            max.setDate(max.getDate() + 4);
+            finInput.min = d.toISOString().slice(0, 10);
+            finInput.max = max.toISOString().slice(0, 10);
+            if (finInput.value && (finInput.value < finInput.min || finInput.value > finInput.max)) {
+                finInput.value = '';
+            }
+        });
+    }
+    var inputFinSemana = document.getElementById('nueva-semana-fin');
+    if (inputFinSemana) {
+        inputFinSemana.addEventListener('change', function() {
+            if (!inputFinSemana.value) return;
+            var d = new Date(inputFinSemana.value + 'T12:00:00');
+            if (isNaN(d.getTime())) return;
+            if (d.getDay() === 0 || d.getDay() === 6) {
+                AppUI.warning('Las semanas van de lunes a viernes.');
+                inputFinSemana.value = '';
+            }
+        });
+    }
+
+    window.guardarSemana = function() {
+        var idJunta = parseInt(document.getElementById('nueva-semana-junta').value);
+        var inicio = document.getElementById('nueva-semana-inicio').value;
+        var fin = document.getElementById('nueva-semana-fin').value;
+        if (!idJunta || !inicio || !fin) { AppUI.warning('Completa las fechas de la semana.'); return; }
+
+        var inicioDate = new Date(inicio + 'T12:00:00');
+        var finDate = new Date(fin + 'T12:00:00');
+        if (isNaN(inicioDate.getTime()) || isNaN(finDate.getTime())) { AppUI.warning('Fechas de la semana no válidas.'); return; }
+        if (finDate < inicioDate) { AppUI.warning("La fecha 'hasta' no puede ser anterior a 'desde'."); return; }
+        var maxFin = new Date(inicioDate);
+        maxFin.setDate(maxFin.getDate() + 4);
+        if (finDate > maxFin) { AppUI.warning('El rango de la semana no puede superar 5 días.'); return; }
+        if (inicioDate.getDay() === 0 || inicioDate.getDay() === 6 || finDate.getDay() === 0 || finDate.getDay() === 6) {
+            AppUI.warning('Las semanas van de lunes a viernes.');
+            return;
+        }
+
+        var juntaSemanas = semanas.filter(function(s) { return s.id_junta === idJunta; });
+
+        var numero = (juntaSemanas.length + 1);
+        jsonPost('/api/ruta-procesos-semana-agregar','id_junta=' + idJunta + '&numero=' + numero + '&fecha_inicio=' + encodeURIComponent(inicio) + '&fecha_fin=' + encodeURIComponent(fin)).then(function(res) {
+            if (res.success) { recordAction({ type: 'semana-crear', id: parseInt(res.id), idJunta: idJunta, numero: numero, fecha_inicio: inicio, fecha_fin: fin }); toggleModal('agregar-semana-modal'); reload(); } else AppUI.error(res.error || 'No se pudo agregar la semana.');
+        });
+    };
+
+    window.abrirEliminarSemanas = function(idJunta) {
+        if (idJunta != null) idJunta = parseInt(idJunta, 10);
+        var juntaSemanas = semanas.filter(function(s) { return s.id_junta === idJunta; });
+        var body = document.getElementById('eliminar-semanas-body');
+        body.innerHTML = '';
+        if (!juntaSemanas.length) {
+            body.innerHTML = '<p class="text-gray-500 text-xs italic">No hay semanas que eliminar.</p>';
+            return;
+        }
+        juntaSemanas.forEach(function(s) {
+            var div = document.createElement('div');
+            div.className = 'flex items-center gap-2';
+            div.innerHTML = '<input type="checkbox" class="sem-chk exp-col" value="' + s.numero + '">' +
+                '<span class="text-xs text-gray-300">Semana ' + s.numero + ' (' + s.fecha_inicio + ' → ' + s.fecha_fin + ')</span>';
+            body.appendChild(div);
+        });
+        body.dataset.juntaId = idJunta;
+        toggleModal('eliminar-semanas-modal');
+    };
+
+    window.eliminarSemanasConfirmar = async function() {
+        var body = document.getElementById('eliminar-semanas-body');
+        var idJunta = parseInt(body.dataset.juntaId);
+        var checks = body.querySelectorAll('.sem-chk:checked');
+        var numeros = [];
+        checks.forEach(function(c) { numeros.push(parseInt(c.value)); });
+        if (!numeros.length) { AppUI.warning('Selecciona al menos una semana.'); return; }
+        if (!await AppUI.confirm({ message: '¿Eliminar ' + numeros.length + ' semana(s)? Se reordenarán las restantes.', tone: 'danger', confirmLabel: 'Eliminar semanas' })) return;
+
+        var removed = semanas.filter(function(s){ return s.id_junta === idJunta && numeros.includes(parseInt(s.numero)); });
+        jsonPost('/api/ruta-procesos-semana-eliminar', 'id_junta=' + idJunta + '&numeros=' + encodeURIComponent(JSON.stringify(numeros))).then(function(res) {
+            if (res.success) { removed.forEach(function(s){ recordAction({ type: 'semana-eliminar', idJunta: idJunta, numeros: [s.numero], numero: s.numero, fecha_inicio: s.fecha_inicio, fecha_fin: s.fecha_fin }); }); if (window.Alpine) Alpine.store('toast').success('Semana(s) eliminada(s)'); toggleModal('eliminar-semanas-modal'); reload(); }
+            else AppUI.error(res.error || 'No se pudieron eliminar las semanas.');
+        }).catch(function(error) { AppUI.error(error.message || 'Error de conexión.'); });
+    };
+
+    // ─── Procesos ───
+    window.agregarProceso = async function(idJunta) {
+        var nombre = await AppUI.prompt({ title: 'Nuevo proceso', message: 'Define el nombre que identificará el proceso.', label: 'Nombre del proceso', placeholder: 'Ej. Revisión de contrato', required: true });
+        if (!nombre) return;
+
+        var juntaProcs = procesos.filter(function(p) { return p.id_junta === idJunta; });
+
+        var numero = (juntaProcs.length + 1);
+        jsonPost('/api/ruta-procesos-proceso-agregar','id_junta=' + idJunta + '&numero=' + numero + '&proceso=' + encodeURIComponent(nombre)).then(function(res) {
+            if (res.success) { recordAction({ type: 'proceso-crear', id: parseInt(res.id), idJunta: idJunta, numero: numero, proceso: nombre }); reload(); }
+            else AppUI.error(res.error || 'No se pudo agregar el proceso.');
+        });
+    };
+
+    window.eliminarProceso = async function(id) {
+        if (!await AppUI.confirm({ message: '¿Eliminar este proceso?', tone: 'danger', confirmLabel: 'Eliminar proceso' })) return;
+        var p = procesos.find(function(x){ return x.id === id; });
+        jsonPost('/api/ruta-procesos-proceso-eliminar', 'id=' + id).then(function(res) {
+            if (res.success) { if (p) recordAction({ type: 'proceso-eliminar', id: id, idJunta: p.id_junta, numero: p.numero, proceso: p.proceso }); reload(); }
+            else AppUI.error(res.error || 'No se pudo eliminar el proceso.');
+        });
+    };
+
+    // ─── Leyendas ───
+    window.editarLeyenda = function(id, nombre, color) {
+        _editingLeyendaId = id;
+        document.getElementById('leyenda-modal-title').textContent = 'Editar Leyenda';
+        document.getElementById('editar-leyenda-id').value = id;
+        document.getElementById('leyenda-nombre').value = nombre;
+        document.getElementById('leyenda-color').value = color;
+        var ambitoSelect = document.getElementById('leyenda-ambito');
+        var l = legend.find(function(x){ return String(x.id) === String(id); });
+        if (l && l.ambito && ['junta', 'hoja', 'global'].indexOf(l.ambito) >= 0) {
+            ambitoSelect.value = l.ambito;
+        }
+        ambitoSelect.disabled = true;
+        document.getElementById('leyenda-bloquear-wrap').classList.remove('hidden');
+        toggleModal('crear-leyenda-modal');
+    };
+
+    window.guardarLeyenda = function() {
+        var idStr = document.getElementById('editar-leyenda-id').value;
+        var nombre = document.getElementById('leyenda-nombre').value.trim();
+        var color = document.getElementById('leyenda-color').value;
+        var ambito = document.getElementById('leyenda-ambito').value;
+
+        if (!nombre || !color) { AppUI.warning('Completa el nombre y el color de la etapa.'); return; }
+
+        if (idStr) {
+            var prev = legend.find(function(l){ return String(l.id) === String(idStr); });
+            jsonPost('/api/ruta-procesos-leyenda-actualizar','id=' + idStr + '&nombre=' + encodeURIComponent(nombre) + '&color=' + encodeURIComponent(color)).then(function(res) {
+                if (res.success) { recordAction({ type: 'leyenda-update', id: parseInt(idStr), prev: { nombre: prev ? prev.nombre : '', color: prev ? prev.color : '' }, next: { nombre: nombre, color: color } }); toggleModal('crear-leyenda-modal'); reload(); }
+                else AppUI.error(res.error || 'No se pudo actualizar la etapa.');
+            });
+        } else {
+            var idHoja = ambito === 'hoja' ? currentHojaId : null;
+            var idJunta = ambito === 'junta' ? _editingJuntaId : null;
+            jsonPost('/api/ruta-procesos-leyenda-crear','nombre=' + encodeURIComponent(nombre) + '&color=' + encodeURIComponent(color) + '&ambito=' + encodeURIComponent(ambito) + (idHoja ? '&id_hoja=' + idHoja : '') + (idJunta ? '&id_junta=' + idJunta : '')).then(function(res) {
+                if (res.success) { recordAction({ type: 'leyenda-crear', id: parseInt(res.id), nombre: nombre, color: color, ambito: ambito, idHoja: idHoja, idJunta: idJunta }); toggleModal('crear-leyenda-modal'); reload(); }
+                else AppUI.error(res.error || 'No se pudo crear la etapa.');
+            });
+        }
+    };
+
+    window.eliminarLeyenda = async function(id) {
+        if (!await AppUI.confirm({ message: '¿Eliminar esta etapa?', tone: 'danger', confirmLabel: 'Eliminar etapa' })) return;
+        var l = legend.find(function(x){ return x.id === id; });
+        jsonPost('/api/ruta-procesos-leyenda-eliminar', 'id=' + id).then(function(res) {
+            if (res.success) { if (l) recordAction({ type: 'leyenda-eliminar', id: id, nombre: l.nombre, color: l.color, ambito: l.ambito, idHoja: l.id_hoja, idJunta: _editingJuntaId }); reload(); }
+            else AppUI.error(res.error || 'No se pudo eliminar la etapa.');
+        });
+    };
+
+    // ─── Cronograma ───
+    window.abrirEditarCronograma = function(procId, fecha) {
+        var proc = procesos.find(function(p) { return p.id === procId; });
+        document.getElementById('crono-proc-id').value = procId;
+        document.getElementById('crono-fecha').value = fecha;
+        document.getElementById('crono-nota').value = '';
+
+        var select = document.getElementById('crono-status-select');
+        select.innerHTML = '<option value="">Seleccionar...</option>';
+
+        var procJunta = proc && juntas.find(function(j) { return j.id === proc.id_junta; });
+        junta_legend.filter(function(jl) {
+            return proc && jl.id_junta === proc.id_junta;
+        }).forEach(function(jl) {
+            var l = legend.find(function(item) { return item.id === jl.id_leyenda; });
+            if (!l || (l.ambito !== 'global' && l.ambito !== 'hoja' && l.ambito !== 'junta')) return;
+            if (l.ambito === 'hoja' && (!procJunta || l.id_hoja !== procJunta.id_hoja)) return;
+            var opt = document.createElement('option');
+            opt.value = l.id;
+            opt.textContent = l.nombre;
+            select.appendChild(opt);
+        });
+
+        // Mostrar entradas existentes para esta fecha+proceso
+        var entriesList = document.getElementById('crono-entries-list');
+        entriesList.innerHTML = '';
+
+        if (proc && proc.timeline && proc.timeline[fecha]) {
+            proc.timeline[fecha].forEach(function(e) {
+                var div = document.createElement('div');
+                div.className = 'flex items-center gap-2 bg-gray-800/60 p-2 border border-gray-700';
+                const fallbackColor = getComputedStyle(document.body).getPropertyValue('--app-muted').trim() || '#64748b';
+                div.innerHTML = '<span class="inline-block w-3 h-3 shrink-0 border border-current" style="background:' + esc(e.hex_color || fallbackColor) + '"></span>' +
+                    '<span class="flex-1 text-xs text-gray-200"><strong>' + esc(e.status_name || '') + '</strong>' +
+                    (e.nota ? '<br><span class="text-gray-400">' + esc(e.nota) + '</span>' : '') + '</span>' +
+                    '<button onclick="eliminarCronoEntry(' + e.id + ')" class="btn-icon text-red-500 hover:text-red-400 text-xs p-1" title="Eliminar"><i class="fas fa-times"></i></button>';
+                entriesList.appendChild(div);
+            });
+        }
+
+        if (entriesList.children.length === 0) {
+            entriesList.innerHTML = '<p class="text-xs text-gray-500 italic">Sin actividades para este día.</p>';
+        }
+
+        toggleModal('crono-modal');
+    };
+
+    window.cerrarCronoModal = function() {
+        toggleModal('crono-modal');
+    };
+
+    window.guardarCronoDia = function() {
+        var procId = parseInt(document.getElementById('crono-proc-id').value);
+        var fecha = document.getElementById('crono-fecha').value;
+        var leyId = parseInt(document.getElementById('crono-status-select').value);
+        var nota = document.getElementById('crono-nota').value;
+
+        if (!leyId) { AppUI.warning('Selecciona una etapa.'); return; }
+
+        jsonPost('/api/ruta-procesos-cronograma-guardar','id_proceso=' + procId + '&fecha=' + encodeURIComponent(fecha) + '&id_leyenda=' + leyId + '&nota=' + encodeURIComponent(nota)).then(function(res) {
+            if (res.success) { recordAction({ type: 'crono-crear', id: parseInt(res.id || 0), id_proceso: procId, fecha: fecha, id_leyenda: leyId, nota: nota }); cerrarCronoModal(); reload(); }
+            else AppUI.error(res.error || 'No se pudo guardar la actividad.');
+        });
+    };
+
+    window.eliminarCronoEntry = async function(id) {
+        if (!await AppUI.confirm({ message: '¿Eliminar esta actividad?', tone: 'danger', confirmLabel: 'Eliminar actividad' })) return;
+        var found = null;
+        procesos.forEach(function(p){ Object.keys(p.timeline || {}).forEach(function(f){ (p.timeline[f] || []).forEach(function(e){ if (e.id === id) found = { id_proceso: p.id, fecha: f, id_leyenda: e.id_leyenda, nota: e.nota }; }); }); });
+        jsonPost('/api/ruta-procesos-cronograma-eliminar', 'id=' + id).then(function(res) {
+            if (res.success) { if (found) recordAction({ type: 'crono-eliminar', id: id, id_proceso: found.id_proceso, fecha: found.fecha, id_leyenda: found.id_leyenda, nota: found.nota }); reload(); }
+            else AppUI.error(res.error || 'No se pudo eliminar la actividad.');
+        });
+    };
+
+    // ─── Reordenar Leyendas ───
+    window.moverLeyenda = function(idJunta, idLeyenda, direction) {
+        jsonPost('/api/ruta-procesos-leyenda-reordenar','id_junta=' + idJunta + '&id_leyenda=' + idLeyenda + '&direction=' + direction).then(function(res) {
+            if (res.success) { recordAction({ type: 'reordenar-leyenda', idJunta: idJunta, idLeyenda: idLeyenda, direction: direction }); reload(); }
+            else AppUI.error(res.error || 'No se pudo reordenar la etapa.');
+        });
+    };
+
+    // ─── Toggle Bloquear Leyenda ───
+    window.toggleBloquearLeyenda = function(id) {
+        var l2 = legend.find(function(x){ return x.id === id; });
+        jsonPost('/api/ruta-procesos-leyenda-bloquear', 'id=' + id).then(function(res) {
+            if (res.success) { recordAction({ type: 'leyenda-bloquear', id: id, prev: l2 ? l2.bloqueado : false, next: !(l2 ? l2.bloqueado : false) }); reload(); }
+            else AppUI.error(res.error || 'No se pudo cambiar el bloqueo de la etapa.');
+        });
+    };
+
+    // ─── Reordenar Procesos ───
+    window.moverProceso = function(idJunta, idProceso, direction) {
+        jsonPost('/api/ruta-procesos-proceso-reordenar','id_junta=' + idJunta + '&id_proceso=' + idProceso + '&direction=' + direction).then(function(res) {
+            if (res.success) { recordAction({ type: 'reordenar-proceso', idJunta: idJunta, idProceso: idProceso, direction: direction }); reload(); }
+            else AppUI.error(res.error || 'No se pudo reordenar el proceso.');
+        });
+    };
+
+    // ─── Selección múltiple de días ───
+    var modosMulti = window._modosMulti = window._modosMulti || {};
+    var seleccionMulti = window._seleccionMulti = window._seleccionMulti || {};
+
+    function actualizarExtrasMulti(juntaId) {
+        var info = document.getElementById('route-multi-info-' + juntaId);
+        if (!info) return;
+        var items = Object.keys(seleccionMulti).map(function(k) { return seleccionMulti[k]; }).filter(function(s) { return s.junta === juntaId; });
+        var totalAsignaciones = items.length;
+        var fechasUnicas = {};
+        var conLeyendaCount = 0;
+        items.forEach(function(s) {
+            fechasUnicas[s.idProceso + '|' + s.fecha] = true;
+            if (s.idLeyenda) conLeyendaCount++;
+        });
+        var numDias = Object.keys(fechasUnicas).length;
+
+        if (totalAsignaciones === 0) {
+            info.textContent = '0 días';
+        } else if (totalAsignaciones === numDias) {
+            info.textContent = numDias + ' día' + (numDias === 1 ? '' : 's');
+        } else {
+            info.textContent = totalAsignaciones + ' asignaciones (' + numDias + ' día' + (numDias === 1 ? '' : 's') + ')';
+        }
+
+        var aplicar = document.getElementById('route-multi-aplicar-' + juntaId);
+        var limpiar = document.getElementById('route-multi-limpiar-' + juntaId);
+        if (aplicar) aplicar.disabled = conLeyendaCount === 0;
+        if (limpiar) limpiar.disabled = numDias === 0;
+
+        actualizarHighlightsCeldas(juntaId);
+    }
+
+    function actualizarHighlightsCeldas(juntaId) {
+        var table = document.querySelector('.gantt-table[data-junta="' + juntaId + '"]');
+        if (!table) return;
+        table.querySelectorAll('td[data-proc][data-fecha]').forEach(function(td) {
+            td.classList.remove('route-cell-selected');
+            // No se toca el fondo de las celdas activas (con timeline pintada)
+            if (!td.querySelector('.gantt-cell-entry')) td.style.background = '';
+            var preview = td.querySelector('.route-multi-preview');
+            if (preview) preview.remove();
+            var badge = td.querySelector('.route-multi-badge');
+            if (badge) badge.remove();
+        });
+
+        var celdasMap = {};
+        Object.keys(seleccionMulti).forEach(function(k) {
+            var s = seleccionMulti[k];
+            if (s.junta === juntaId) {
+                var cellKey = s.idProceso + '|' + s.fecha;
+                if (!celdasMap[cellKey]) celdasMap[cellKey] = [];
+                celdasMap[cellKey].push(s);
+            }
+        });
+
+        Object.keys(celdasMap).forEach(function(cellKey) {
+            var parts = cellKey.split('|');
+            var procId = parts[0];
+            var fecha = parts[1];
+            var list = celdasMap[cellKey];
+            var td = table.querySelector('td[data-proc="' + procId + '"][data-fecha="' + fecha + '"]');
+            if (td) {
+                td.classList.add('route-cell-selected');
+                // Previsualización: cada leyenda marcada en la casilla se
+                // muestra con su color (fondo translúcido si es una sola,
+                // barras apiladas como la timeline si son varias).
+                var colores = list.map(function(s) {
+                    var l = legend.find(function(x) { return String(x.id) === String(s.idLeyenda); });
+                    return l && typeof l.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(l.color) ? l.color : null;
+                }).filter(Boolean);
+                if (!td.querySelector('.gantt-cell-entry')) {
+                    if (colores.length === 1) {
+                        td.style.background = colores[0] + '3D';
+                    } else if (colores.length > 1) {
+                        var preview = document.createElement('div');
+                        preview.className = 'route-multi-preview';
+                        colores.forEach(function(c) {
+                            var seg = document.createElement('span');
+                            seg.style.background = c;
+                            preview.appendChild(seg);
+                        });
+                        td.classList.add('relative');
+                        td.appendChild(preview);
+                    }
+                }
+                if (list.length > 1) {
+                    var badge = document.createElement('span');
+                    badge.className = 'route-multi-badge';
+                    badge.textContent = list.length;
+                    td.appendChild(badge);
+                }
+            }
+        });
+    }
+
+    function toggleCeldaMulti(td, juntaId) {
+        var procId = parseInt(td.dataset.proc);
+        var fecha = td.dataset.fecha;
+        var select = document.getElementById('route-multi-leyenda-' + juntaId);
+        var leyId = select ? parseInt(select.value) || 0 : 0;
+        var k = procId + '|' + fecha + '|' + leyId;
+
+        if (seleccionMulti[k]) {
+            delete seleccionMulti[k];
+        } else {
+            var zeroKey = procId + '|' + fecha + '|0';
+            if (leyId > 0 && seleccionMulti[zeroKey]) {
+                delete seleccionMulti[zeroKey];
+            }
+            seleccionMulti[k] = { junta: juntaId, idProceso: procId, fecha: fecha, idLeyenda: leyId };
+        }
+        actualizarExtrasMulti(juntaId);
+    }
+
+    window.cambioLeyendaMulti = function(juntaId) {
+        if (juntaId != null) juntaId = parseInt(juntaId, 10);
+        var select = document.getElementById('route-multi-leyenda-' + juntaId);
+        var leyId = select ? parseInt(select.value) || 0 : 0;
+        if (!leyId) return;
+
+        Object.keys(seleccionMulti).forEach(function(k) {
+            var s = seleccionMulti[k];
+            if (s.junta === juntaId && s.idLeyenda === 0) {
+                delete seleccionMulti[k];
+                s.idLeyenda = leyId;
+                var newKey = s.idProceso + '|' + s.fecha + '|' + leyId;
+                seleccionMulti[newKey] = s;
+            }
+        });
+        actualizarExtrasMulti(juntaId);
+    };
+
+    window.clicCelda = function(ev) {
+        var td = ev.currentTarget.closest('td');
+        if (!td) return;
+        var juntaId = parseInt(ev.currentTarget.closest('.gantt-table').dataset.junta) || 0;
+        if (ev.ctrlKey || modosMulti[juntaId]) {
+            if (!modosMulti[juntaId]) {
+                modosMulti[juntaId] = true;
+                var btn = document.querySelector('.route-multi-toggle[data-junta="' + juntaId + '"]');
+                if (btn) btn.classList.add('route-multi-active');
+                var extras = document.querySelector('.route-multi-extras[data-junta="' + juntaId + '"]');
+                if (extras) extras.classList.remove('hidden');
+            }
+            toggleCeldaMulti(td, juntaId);
+            return;
+        }
+        abrirEditarCronograma(parseInt(td.dataset.proc), td.dataset.fecha);
+    };
+
+    window.desmarcarMulti = function(juntaId) {
+        if (juntaId != null) juntaId = parseInt(juntaId, 10);
+        Object.keys(seleccionMulti).forEach(function(k) {
+            var s = seleccionMulti[k];
+            if (s.junta === juntaId) {
+                delete seleccionMulti[k];
+            }
+        });
+        actualizarExtrasMulti(juntaId);
+    };
+
+    window.toggleModoMulti = function(juntaId, btn) {
+        if (juntaId != null) juntaId = parseInt(juntaId, 10);
+        var extras = document.querySelector('.route-multi-extras[data-junta="' + juntaId + '"]');
+        if (modosMulti[juntaId]) {
+            modosMulti[juntaId] = false;
+            desmarcarMulti(juntaId);
+            btn.classList.remove('route-multi-active');
+            if (extras) extras.classList.add('hidden');
+        } else {
+            modosMulti[juntaId] = true;
+            btn.classList.add('route-multi-active');
+            if (extras) extras.classList.remove('hidden');
+        }
+    };
+
+    window.limpiarMulti = function(juntaId) {
+        if (juntaId != null) juntaId = parseInt(juntaId, 10);
+        var entradasMap = {};
+        Object.keys(seleccionMulti).forEach(function(k) {
+            var s = seleccionMulti[k];
+            if (s.junta === juntaId && s.idProceso && s.fecha) {
+                var key = s.idProceso + '|' + s.fecha;
+                entradasMap[key] = { id_proceso: s.idProceso, fecha: s.fecha };
+            }
+        });
+        var entradas = Object.keys(entradasMap).map(function(k) { return entradasMap[k]; });
+        if (!entradas.length) { AppUI.warning('Selecciona al menos un día.'); return; }
+        jsonPost('/api/ruta-procesos-cronograma-eliminar-multi', 'entradas=' + encodeURIComponent(JSON.stringify(entradas))).then(function(res) {
+            if (res.success) {
+                desmarcarMulti(juntaId);
+                if (window.Alpine) Alpine.store('toast').success('Leyendas limpiadas en ' + entradas.length + ' día(s)');
+                reload();
+            } else AppUI.error(res.error || 'No se pudieron limpiar las leyendas.');
+        });
+    };
+
+    window.aplicarMulti = function(juntaId) {
+        if (juntaId != null) juntaId = parseInt(juntaId, 10);
+        var select = document.getElementById('route-multi-leyenda-' + juntaId);
+        var defaultLeyId = select ? parseInt(select.value) || 0 : 0;
+        var entradas = [];
+
+        Object.keys(seleccionMulti).forEach(function(k) {
+            var s = seleccionMulti[k];
+            if (s.junta === juntaId && s.idProceso && s.fecha) {
+                var leyId = s.idLeyenda || defaultLeyId;
+                if (leyId > 0) {
+                    entradas.push({ id_proceso: s.idProceso, fecha: s.fecha, id_leyenda: leyId, nota: '' });
+                }
+            }
+        });
+
+        if (!entradas.length) { AppUI.warning('Selecciona una leyenda y al menos un día.'); return; }
+        jsonPost('/api/ruta-procesos-cronograma-guardar-multi', 'entradas=' + encodeURIComponent(JSON.stringify(entradas))).then(function(res) {
+            if (res.success) {
+                desmarcarMulti(juntaId);
+                if (window.Alpine) Alpine.store('toast').success('Leyenda(s) aplicada(s) a ' + entradas.length + ' día(s)');
+                reload();
+            } else AppUI.error(res.error || 'No se pudieron guardar los días.');
+        });
+    };
+
+    document.querySelectorAll('.route-multi-toolbar').forEach(function(tb) {
+        var juntaId = parseInt(tb.dataset.junta);
+        var select = document.getElementById('route-multi-leyenda-' + tb.dataset.junta);
+        if (select) {
+            legend.forEach(function(l) {
+                var opt = document.createElement('option');
+                opt.value = l.id;
+                opt.textContent = l.nombre;
+                select.appendChild(opt);
+            });
+        }
+        if (juntaId && modosMulti[juntaId]) {
+            var btn = document.querySelector('.route-multi-toggle[data-junta="' + juntaId + '"]');
+            if (btn) btn.classList.add('route-multi-active');
+            var extras = document.querySelector('.route-multi-extras[data-junta="' + juntaId + '"]');
+            if (extras) extras.classList.remove('hidden');
+            actualizarExtrasMulti(juntaId);
+        }
+    });
+
+    Object.keys(modosMulti).forEach(function(jId) {
+        if (modosMulti[jId]) actualizarExtrasMulti(parseInt(jId));
+    });
+
+    document.querySelectorAll('.route-legend-color[data-color]').forEach(function(el) {
+        el.style.backgroundColor = el.dataset.color;
+    });
+
+    // ─── Exportar gantt a PNG ───
+    window.exportarRutaPNG = function() {
+        var contenedor = document.getElementById('gantt-chart-container');
+        if (!contenedor) return;
+        if (!window.html2canvas) {
+            AppUI.error('El generador de PNG aún no está disponible.');
+            return;
+        }
+        var fondo = getComputedStyle(document.body).backgroundColor || '#ffffff';
+        // Se usa el ancho/alto TOTAL del contenido (scrollWidth/scrollHeight)
+        // para que el PNG incluya todas las semanas aunque haya scroll
+        // horizontal, y no solo el tamaño visible de la ventana.
+        var ancho = Math.max(1, contenedor.scrollWidth, contenedor.offsetWidth);
+        contenedor.querySelectorAll('.route-gantt-layout').forEach(function(layout) {
+            var left = layout.querySelector('.route-gantt-left');
+            var scroll = layout.querySelector('.route-gantt-scroll');
+            if (left && scroll) {
+                var w = left.offsetWidth + scroll.scrollWidth + 40;
+                if (w > ancho) ancho = w;
+                // El clon del export renderiza las columnas de día a 96px y
+                // la tabla izquierda a 400px (la vista usa 76px/25rem): el
+                // lienzo debe cubrir el ancho real del clon o las semanas
+                // finales quedan recortadas.
+                var dias = scroll.querySelectorAll('.gantt-table tbody tr:first-child td.gantt-col-day').length;
+                var wClon = 400 + dias * 96 + 40;
+                if (wClon > ancho) ancho = wClon;
+            }
+        });
+        var alto = Math.max(1, contenedor.scrollHeight, contenedor.offsetHeight);
+        // El clon elimina los controles de UI (toolbars, botones, acciones).
+        // Si el lienzo usara la altura original quedaría una franja vacía
+        // gris debajo de las leyendas: se mide la altura real ocultando esos
+        // mismos elementos en el documento y se restaura enseguida.
+        var uiSeleccion = '.route-process-titlebar, .route-sheet-selector, .route-new-junta-wrap, .route-junta-actions, .route-add-legend, .route-legend-actions, .route-week-actions, .route-gantt-actions-cell, .route-multi-toolbar, .route-add-process, .route-gantt-right, .route-process-delete';
+        var uiElements = contenedor.querySelectorAll(uiSeleccion);
+        var prevDisplay = [];
+        uiElements.forEach(function(n) { prevDisplay.push(n.style.display); n.style.display = 'none'; });
+        var altoRecorte = Math.max(1, contenedor.scrollHeight, contenedor.offsetHeight);
+        uiElements.forEach(function(n, i) { n.style.display = prevDisplay[i]; });
+        alto = Math.min(alto, altoRecorte);
+        // El clon renderiza el encabezado del gantt a 268px por junta (la
+        // vista usa 128px): se suma la diferencia para que las leyendas
+        // inferiores no queden recortadas.
+        contenedor.querySelectorAll('.route-gantt-scroll .gantt-table thead').forEach(function(thead) {
+            alto += Math.max(0, 268 - thead.offsetHeight);
+        });
+        // El clon del export apila las leyendas en items inline-block de
+        // altura max(48, itemVivo+2) con margen de 0.9rem entre filas (la
+        // vista usa grid): por cada fila el panel del clon crece y la última
+        // fila de leyendas quedaría fuera del lienzo. Se compensa por junta.
+        contenedor.querySelectorAll('.route-legends-grid').forEach(function(grid) {
+            var items = grid.querySelectorAll('.route-legend-item');
+            if (!items.length) return;
+            var filas = Math.ceil(items.length / 3);
+            var itemVivo = grid.querySelector('.route-legend-item');
+            var itemH = Math.max(48, (itemVivo ? itemVivo.offsetHeight : 46) + 2);
+            var altoPanelClon = filas * itemH + (filas - 1) * 14.4;
+            var altoPanelVivo = grid.offsetHeight;
+            alto += Math.max(0, altoPanelClon - altoPanelVivo) + 20;
+        });
+        // Escala limitada para que el lienzo nunca exceda ~6000 px por lado:
+        // los canvas muy grandes (>8192px) se truncan en WebKitGTK (Wails) y el
+        // PNG sale recortado verticalmente.
+        var scale = Math.min(1.5, 6000 / ancho, 6000 / alto);
+        var windowWidth = Math.max(ancho + 100, Math.ceil(contenedor.offsetWidth) + 100, window.innerWidth + 100);
+        var windowHeight = Math.max(alto + 400, Math.ceil(contenedor.offsetHeight) + 400, window.innerHeight + 400);
+        // Preparación del clon extraída a función: se usa en un pase sonda de
+        // 1x1 (mide la altura REAL del clon estilizado) y en el pase final.
+        var altoSonda = 0;
+        function prepararClon(doc) {
+            var clon = doc.getElementById('gantt-chart-container');
+            if (clon) {
+                    clon.style.display = 'block';
+                    clon.style.width = ancho + 'px';
+                    clon.style.minWidth = ancho + 'px';
+                    clon.style.overflow = 'visible';
+                    clon.style.maxHeight = 'none';
+                    clon.style.height = 'auto';
+                    clon.style.background = 'transparent';
+                    clon.style.backgroundColor = 'transparent';
+                    clon.querySelectorAll('.junta-block, .route-junta-block').forEach(function(b) {
+                        b.style.width = '100%';
+                        b.style.minWidth = '100%';
+                        b.style.overflow = 'visible';
+                    });
+                    clon.querySelectorAll('.route-process-titlebar, .route-sheet-selector, .route-new-junta-wrap, .route-junta-actions, .route-add-legend, .route-legend-actions, .route-week-actions, .route-gantt-actions-cell, .route-multi-toolbar, .route-add-process, .route-gantt-right, .route-process-delete').forEach(function(n) {
+                        if (n.parentNode) n.parentNode.removeChild(n);
+                    });
+                    clon.querySelectorAll('.route-gantt-layout').forEach(function(l) {
+                        l.style.display = 'block';
+                        l.style.width = '100%';
+                        l.style.minWidth = 'max-content';
+                        l.style.overflow = 'visible';
+                    });
+                    clon.querySelectorAll('.route-gantt-scroll').forEach(function(s) {
+                        s.style.overflow = 'visible';
+                        s.style.flex = '1 1 auto';
+                        s.style.width = 'auto';
+                        s.style.minWidth = 'max-content';
+                        s.style.maxHeight = 'none';
+                        s.style.height = 'auto';
+                    });
+
+                    // ── Encabezado del gantt como DIVs ───────────────────────────
+                    // html2canvas no renderiza de forma confiable las filas de
+                    // tabla (ignora alturas fijas, colspan y rowspan), pero sí
+                    // los divs con medidas explícitas. Se quitan los theads de
+                    // ambas tablas y se construye el encabezado (izquierda
+                    // #/PROCESO + central desde/al/SEMANA/días) con divs
+                    // posicionados, igual al CSS en vivo: degradado de 4
+                    // colores, celdas 2px, separadores de fila y límites
+                    // semanales de 3px.
+                    var darkExport = doc.body && doc.body.dataset && doc.body.dataset.theme === 'dark';
+                    var bordeExport = darkExport ? '#94a3b8' : '#475569';
+                    var gradienteExport = darkExport
+                        ? ['#3b4c5f', '#334458', '#2b3b4f', '#243346']
+                        : ['#e7eef6', '#d9e5f0', '#c9d8e7', '#b6c9db'];
+                    var fondoIzquierdo = darkExport ? '#334458' : '#d9e5f0';
+                    var anchoCol = 96, altoDesde = 88, altoSemana = 46;
+                    var anchoIzq = 400, anchoNum = 48;
+                    var totalEncabezado = 2 * altoDesde + 2 * altoSemana;
+
+                    clon.querySelectorAll('.route-gantt-layout').forEach(function(layout) {
+                        var izquierda = layout.querySelector('.route-gantt-left');
+                        var scroll = layout.querySelector('.route-gantt-scroll');
+                        if (!izquierda || !scroll) return;
+                        var tabla = scroll.querySelector('.gantt-table');
+                        var tablaIzq = izquierda.querySelector('.gantt-left-table');
+                        if (!tabla) return;
+
+                        // 1. Leer etiquetas del thead original (una celda por semana)
+                        var desde = [], al = [], semana = [], letras = [];
+                        var filasThead = tabla.querySelectorAll('thead tr');
+                        if (filasThead.length >= 4) {
+                            filasThead[0].querySelectorAll('th').forEach(function(th) { desde.push(th.textContent.trim()); });
+                            filasThead[1].querySelectorAll('th').forEach(function(th) { al.push(th.textContent.trim()); });
+                            filasThead[2].querySelectorAll('th').forEach(function(th) { semana.push(th.textContent.trim()); });
+                            filasThead[3].querySelectorAll('th').forEach(function(th) { letras.push(th.textContent.trim()); });
+                        }
+                        var semanas = desde.length;
+                        var diasPorSemana = semanas > 0 ? Math.max(1, Math.round(letras.length / semanas)) : 5;
+
+                        // 2. Quitar los theads y fijar el ancho de las tablas
+                        tabla.querySelectorAll('thead').forEach(function(t) { t.parentNode.removeChild(t); });
+                        if (tablaIzq) {
+                            tablaIzq.querySelectorAll('thead').forEach(function(t) { t.parentNode.removeChild(t); });
+                            tablaIzq.style.width = anchoIzq + 'px';
+                            tablaIzq.style.minWidth = anchoIzq + 'px';
+                            tablaIzq.style.maxWidth = anchoIzq + 'px';
+                            tablaIzq.style.tableLayout = 'fixed';
+                        }
+                        tabla.style.width = (semanas * diasPorSemana * anchoCol) + 'px';
+                        tabla.style.minWidth = tabla.style.width;
+                        tabla.style.maxWidth = tabla.style.width;
+                        tabla.style.tableLayout = 'fixed';
+
+                        // 3. Construir el encabezado DIV (dos piezas: izquierda
+                        // y central; cada una empuja su tabla hacia abajo)
+                        var piezaIzq = doc.createElement('div');
+                        piezaIzq.style.cssText = 'position:relative; width:' + anchoIzq + 'px; height:' + totalEncabezado + 'px;';
+                        var piezaCentral = doc.createElement('div');
+                        piezaCentral.style.cssText = 'position:relative; width:' + (semanas * diasPorSemana * anchoCol) + 'px; height:' + totalEncabezado + 'px;';
+
+                        function celda(pieza, x, y, w, h, bg, texto, extra) {
+                            var d = doc.createElement('div');
+                            d.style.cssText = 'position:absolute; left:' + x + 'px; top:' + y + 'px; width:' + w + 'px; height:' + h + 'px;'
+                                + 'background:' + bg + '; border:2px solid ' + bordeExport + '; box-sizing:border-box;'
+                                + 'overflow:hidden; text-align:center; font-family:monospace;' + (extra || '');
+                            if (texto !== undefined) d.textContent = texto;
+                            pieza.appendChild(d);
+                            return d;
+                        }
+
+                        // Izquierda: # y PROCESO sobre el bloque completo
+                        celda(piezaIzq, 0, 0, anchoIzq, totalEncabezado, fondoIzquierdo, '',
+                            'border-top:3px solid ' + bordeExport + '; border-bottom:3px solid ' + bordeExport + ';');
+                        celda(piezaIzq, 0, 0, anchoNum, totalEncabezado, fondoIzquierdo, '#',
+                            'line-height:' + (totalEncabezado - 6) + 'px; font-size:0.95rem;');
+                        celda(piezaIzq, anchoNum, 0, anchoIzq - anchoNum, totalEncabezado, fondoIzquierdo, 'PROCESO',
+                            'line-height:' + (totalEncabezado - 6) + 'px; font-size:0.95rem;');
+
+                        // Central: filas desde/al/SEMANA: UNA celda sólida por
+                        // semana (etiqueta centrada, sin líneas internas de
+                        // día, igual que la vista en vivo). Solo la fila de
+                        // días (L M X J V) se divide por día.
+                        var filas = [
+                            { etiquetas: desde, alto: altoDesde, color: gradienteExport[0] },
+                            { etiquetas: al, alto: altoDesde, color: gradienteExport[1] },
+                            { etiquetas: semana, alto: altoSemana, color: gradienteExport[2] },
+                        ];
+                        var yFila = 0;
+                        filas.forEach(function(fila) {
+                            var x = 0;
+                            fila.etiquetas.forEach(function(etq, w) {
+                                var anchoSemana = diasPorSemana * anchoCol;
+                                var borde = 'border-top:3px solid ' + bordeExport + '; border-bottom:3px solid ' + bordeExport + ';'
+                                    + (w === 0 ? 'border-left:3px solid ' + bordeExport + ';' : '')
+                                    + (w === fila.etiquetas.length - 1 ? 'border-right:3px solid ' + bordeExport + ';' : '');
+                                celda(piezaCentral, x, yFila, anchoSemana, fila.alto, fila.color, etq,
+                                    borde + 'line-height:' + (fila.alto - 4) + 'px; padding:0 0.25rem;');
+                                x += anchoSemana;
+                            });
+                            yFila += fila.alto;
+                        });
+
+                        // Días (L M X J V ...)
+                        var x = 0;
+                        letras.forEach(function(letra, d) {
+                            var borde = (d % diasPorSemana === 0 ? 'border-left:3px solid ' + bordeExport + ';' : '')
+                                + (d % diasPorSemana === diasPorSemana - 1 ? 'border-right:3px solid ' + bordeExport + ';' : '')
+                                + 'border-top:3px solid ' + bordeExport + '; border-bottom:2px solid ' + bordeExport + ';';
+                            celda(piezaCentral, x, yFila, anchoCol, altoSemana, gradienteExport[3], letra,
+                                borde + 'line-height:' + (altoSemana - 5) + 'px; font-size:0.95rem;');
+                            x += anchoCol;
+                        });
+
+                        izquierda.insertBefore(piezaIzq, izquierda.firstChild);
+                        scroll.insertBefore(piezaCentral, scroll.firstChild);
+                    });
+
+                    // Celdas del cuerpo: bordes 2px del tema + texto centrado
+                    clon.querySelectorAll('.gantt-table').forEach(function(t) {
+                        t.style.setProperty('border', '0 solid transparent', 'important');
+                    });
+                    clon.querySelectorAll('.route-gantt-scroll .gantt-table th, .route-gantt-scroll .gantt-table td').forEach(function(el) {
+                        el.style.setProperty('border-top', '2px solid ' + bordeExport, 'important');
+                        el.style.setProperty('border-bottom', '2px solid ' + bordeExport, 'important');
+                        el.style.setProperty('border-left', '2px solid ' + bordeExport, 'important');
+                        el.style.setProperty('border-right', '2px solid ' + bordeExport, 'important');
+                        el.style.textAlign = 'center';
+                        el.style.overflow = 'visible';
+                    });
+                    // Límites semanales de 3px en el cuerpo
+                    clon.querySelectorAll('.route-gantt-scroll .gantt-table tbody tr > :nth-child(5n), .route-gantt-scroll .gantt-table tbody tr > :nth-child(5n + 1)').forEach(function(el) {
+                        el.style.setProperty('border-left-width', '3px', 'important');
+                        el.style.setProperty('border-right-width', '3px', 'important');
+                    });
+                    // Celdas de días: tamaño, centrado y ancho fijo de columna
+                    clon.querySelectorAll('.gantt-col-day').forEach(function(el) {
+                        el.style.fontSize = '0.85rem';
+                        el.style.padding = '0';
+                        el.style.width = '96px';
+                        el.style.minWidth = '96px';
+                        el.style.maxWidth = '96px';
+                    });
+                    // Barras de estados: html2canvas no soporta flex, se
+                    // convierten en bloques inline lado a lado.
+                    clon.querySelectorAll('.gantt-cell-entries').forEach(function(container) {
+                        container.style.display = 'block';
+                        container.style.height = '100%';
+                        container.style.padding = '0';
+                        container.style.gap = '0';
+                        var entries = container.querySelectorAll('.gantt-cell-entry');
+                        var total = Math.max(1, entries.length);
+                        entries.forEach(function(entry) {
+                            entry.style.display = 'inline-block';
+                            entry.style.width = (100 / total) + '%';
+                            entry.style.height = '100%';
+                            entry.style.verticalAlign = 'top';
+                            entry.style.minWidth = '0';
+                            entry.style.minHeight = '100%';
+                            entry.style.margin = '0';
+                        });
+                    });
+                    // Tabla izquierda: bordes y anchos de columnas fijos
+                    clon.querySelectorAll('.gantt-left-table th, .gantt-left-table td').forEach(function(el) {
+                        el.style.setProperty('border-top', '2px solid ' + bordeExport, 'important');
+                        el.style.setProperty('border-bottom', '2px solid ' + bordeExport, 'important');
+                        el.style.setProperty('border-left', '2px solid ' + bordeExport, 'important');
+                        el.style.setProperty('border-right', '2px solid ' + bordeExport, 'important');
+                    });
+                    clon.querySelectorAll('.gantt-left-table .gantt-col-num').forEach(function(el) {
+                        el.style.width = anchoNum + 'px';
+                        el.style.minWidth = anchoNum + 'px';
+                        el.style.maxWidth = anchoNum + 'px';
+                    });
+                    clon.querySelectorAll('.gantt-left-table .gantt-col-process').forEach(function(el) {
+                        el.style.width = (anchoIzq - anchoNum) + 'px';
+                        el.style.minWidth = (anchoIzq - anchoNum) + 'px';
+                        el.style.maxWidth = (anchoIzq - anchoNum) + 'px';
+                    });
+
+                    // Left table: columna #
+                    clon.querySelectorAll('.gantt-left-table tbody .gantt-col-num').forEach(function(el) {
+                        el.style.fontSize = '0.95rem';
+                        el.style.fontFamily = 'monospace';
+                        el.style.textAlign = 'center';
+                        el.style.lineHeight = '44px';
+                        el.style.padding = '0';
+                    });
+
+                    // El mínimo es 48px, pero se liberan las alturas antes de
+                    // medir: un nombre de proceso largo debe poder hacer crecer
+                    // su fila en el PNG y arrastrar la fila central equivalente.
+                    clon.querySelectorAll('.gantt-left-table tbody tr, .route-gantt-scroll .gantt-table tbody tr').forEach(function(tr) {
+                        tr.style.height = 'auto';
+                        tr.style.minHeight = '48px';
+                        tr.style.maxHeight = 'none';
+                    });
+                    clon.querySelectorAll('.gantt-left-table tbody td, .gantt-left-table tbody th, .route-gantt-scroll .gantt-table tbody td').forEach(function(el) {
+                        el.style.height = 'auto';
+                        el.style.minHeight = '48px';
+                        el.style.maxHeight = 'none';
+                    });
+                    clon.querySelectorAll('.gantt-cell-trigger').forEach(function(el) {
+                        el.style.height = 'auto';
+                        el.style.minHeight = '48px';
+                        el.style.maxHeight = 'none';
+                    });
+                    clon.querySelectorAll('.gantt-cell-entries, .gantt-cell-entry').forEach(function(el) {
+                        el.style.height = '100%';
+                        el.style.minHeight = '0';
+                        el.style.maxHeight = 'none';
+                    });
+
+                    // Junta heading text
+                    clon.querySelectorAll('.route-junta-name').forEach(function(el) {
+                        el.style.fontSize = '1.15rem';
+                    });
+
+                    // Junta fields: replace inputs with styled divs
+                    clon.querySelectorAll('.route-junta-fields input, .route-junta-fields select').forEach(function(inp) {
+                        var div = doc.createElement('div');
+                        div.className = inp.className;
+                        var computed = doc.defaultView ? doc.defaultView.getComputedStyle(inp) : null;
+                        if (computed) div.style.cssText = computed.cssText;
+                        div.style.display = 'block';
+                        div.style.textAlign = 'center';
+                        div.style.fontFamily = 'monospace';
+                        div.style.fontSize = '1.1rem';
+                        div.style.fontWeight = 'bold';
+                        div.style.overflow = 'visible';
+                        div.style.padding = '0 0.5rem';
+                        div.style.height = inp.offsetHeight + 'px';
+                        // El lineHeight descuenta los bordes; si se usa la
+                        // altura total el texto queda desplazado hacia abajo.
+                        var bordeV = computed ? ((parseFloat(computed.borderTopWidth) || 0) + (parseFloat(computed.borderBottomWidth) || 0)) : 0;
+                        div.style.lineHeight = Math.max(0, inp.offsetHeight - bordeV) + 'px';
+                        div.textContent = inp.value || (inp.options && inp.selectedIndex >= 0 ? inp.options[inp.selectedIndex].text : '');
+                        if (inp.parentNode) inp.parentNode.replaceChild(div, inp);
+                    });
+
+                    // Junta fields grid: html2canvas no soporta grid, se
+                    // apilan como bloques (4 columnas en inline-block).
+                    clon.querySelectorAll('.route-junta-fields').forEach(function(g) {
+                        g.style.display = 'block';
+                    });
+                    clon.querySelectorAll('.route-junta-fields > div').forEach(function(el) {
+                        el.style.display = 'inline-block';
+                        el.style.width = '24%';
+                        el.style.verticalAlign = 'top';
+                        el.style.boxSizing = 'border-box';
+                    });
+
+                    // Junta field labels
+                    clon.querySelectorAll('.route-junta-fields .label').forEach(function(el) {
+                        el.style.fontSize = '0.85rem';
+                    });
+
+                    // Process names: expand, don't truncate. Las leyendas NO:
+                    // en la vista truncan (nowrap + ellipsis) y mantenerlo
+                    // evita que la sección crezca y quede cortada o con
+                    // espacio vacío debajo.
+                    clon.querySelectorAll('.truncate, .route-process-name').forEach(function(el) {
+                        el.classList.remove('truncate');
+                        el.style.fontFamily = 'monospace';
+                        el.style.overflow = 'visible';
+                        el.style.whiteSpace = 'normal';
+                        el.style.lineHeight = '1.3';
+                        el.style.fontSize = '1rem';
+                        el.style.maxWidth = 'none';
+                        el.style.overflowWrap = 'anywhere';
+                    });
+                    clon.querySelectorAll('.gantt-col-process').forEach(function(el) {
+                        el.style.padding = '0.4rem 0.5rem 0.4rem 1rem';
+                        el.style.fontFamily = 'monospace';
+                        el.style.fontSize = '1rem';
+                    });
+
+                    // ── Alturas de proceso, medidas sobre el clon ─────────
+                    // Se mide el nombre ya envuelto antes de fijar las filas.
+                    // La tabla central recibe el mismo alto para no perder la
+                    // alineación del gantt con los procesos de la izquierda.
+                    void clon.offsetHeight;
+                    var leftBodyRows = clon.querySelectorAll('.gantt-left-table tbody tr');
+                    var midBodyRows = clon.querySelectorAll('.route-gantt-scroll .gantt-table tbody tr');
+                    var numRows = Math.min(leftBodyRows.length, midBodyRows.length);
+                    for (var ri = 0; ri < numRows; ri++) {
+                        var procesoCelda = leftBodyRows[ri].querySelector('.gantt-col-process');
+                        var nombreProceso = procesoCelda ? procesoCelda.querySelector('.route-process-name') : null;
+                        var altoIzquierda = 0;
+                        if (procesoCelda && nombreProceso) {
+                            var estiloProceso = (procesoCelda.ownerDocument.defaultView || window).getComputedStyle(procesoCelda);
+                            var vertical = (parseFloat(estiloProceso.paddingTop) || 0) + (parseFloat(estiloProceso.paddingBottom) || 0)
+                                + (parseFloat(estiloProceso.borderTopWidth) || 0) + (parseFloat(estiloProceso.borderBottomWidth) || 0);
+                            altoIzquierda = nombreProceso.scrollHeight + vertical;
+                        }
+                        var altoCentral = 0;
+                        midBodyRows[ri].querySelectorAll('td').forEach(function(td) {
+                            altoCentral = Math.max(altoCentral, td.scrollHeight, td.offsetHeight);
+                        });
+                        var altoFila = Math.ceil(Math.max(48, altoIzquierda, altoCentral));
+                        leftBodyRows[ri].style.height = altoFila + 'px';
+                        midBodyRows[ri].style.height = altoFila + 'px';
+                        leftBodyRows[ri].querySelectorAll('td, th').forEach(function(td) {
+                            td.style.boxSizing = 'border-box';
+                            td.style.height = altoFila + 'px';
+                            td.style.minHeight = altoFila + 'px';
+                            td.style.maxHeight = 'none';
+                        });
+                        midBodyRows[ri].querySelectorAll('td').forEach(function(td) {
+                            td.style.boxSizing = 'border-box';
+                            td.style.height = altoFila + 'px';
+                            td.style.minHeight = altoFila + 'px';
+                            td.style.maxHeight = 'none';
+                        });
+                    }
+                    // Centrado vertical de los nombres de proceso: html2canvas
+                    // no aplica vertical-align en celdas, se calcula padding.
+                    clon.querySelectorAll('.gantt-left-table tbody .gantt-col-process').forEach(function(td) {
+                        var nombre = td.querySelector('.route-process-name');
+                        if (!nombre) return;
+                        td.style.fontFamily = 'monospace';
+                        var win = (td.ownerDocument && td.ownerDocument.defaultView) || window;
+                        var cs = win.getComputedStyle(td);
+                        var bordes = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+                        var altoCelda = Math.max(0, td.offsetHeight - bordes);
+                        var altoTexto = nombre.scrollHeight;
+                        var gap = Math.max(0, (altoCelda - altoTexto) / 2);
+                        td.style.paddingTop = gap + 'px';
+                        td.style.paddingBottom = Math.max(0, altoCelda - altoTexto - gap) + 'px';
+                    });
+                    // Trigger de celda (punto · o barras de colores): bloque
+                    // que llena la celda, sin padding y con lineHeight igual
+                    // a la altura para centrar el punto.
+                    clon.querySelectorAll('.gantt-cell-trigger').forEach(function(el) {
+                        var td = el.closest ? el.closest('td') : null;
+                        var h = td && td.clientHeight ? td.clientHeight : 48;
+                        el.style.setProperty('display', 'block', 'important');
+                        el.style.setProperty('position', 'static', 'important');
+                        el.style.setProperty('width', '100%', 'important');
+                        el.style.setProperty('height', h + 'px', 'important');
+                        el.style.setProperty('min-height', h + 'px', 'important');
+                        el.style.setProperty('max-height', 'none', 'important');
+                        el.style.setProperty('padding', '0', 'important');
+                        el.style.setProperty('margin', '0', 'important');
+                        el.style.fontFamily = 'monospace';
+                        el.style.color = darkExport ? '#94a3b8' : '#475569';
+                        el.style.textAlign = 'center';
+                        el.style.lineHeight = Math.max(0, h - 4) + 'px';
+                    });
+
+                    // Legend items: swatch y nombre lado a lado (sin flex).
+                    // El grid de 3 columnas no es soportado por html2canvas
+                    // (las leyendas se apilan en una columna y se cortan):
+                    // los items pasan a inline-block con 3 por fila. El
+                    // nombre lleva altura explícita + lineHeight porque con
+                    // overflow:hidden html2canvas recorta el texto en
+                    // vertical si la caja no coincide con su línea.
+                    clon.querySelectorAll('.route-legends-grid').forEach(function(g) {
+                        g.style.display = 'block';
+                        g.style.width = '100%';
+                        // El margen inferior del último item no debe contar en
+                        // la altura: con muchas leyendas el panel del clon
+                        // crecía una fila más que la vista y la última se
+                        // cortaba.
+                        g.style.marginBottom = '-0.9rem';
+                    });
+                    // Swatch primero (inline-block): la altura del item debe
+                    // medirse con el layout final, no con el swatch apilado
+                    // en bloque (eso inflaba cada item a ~70px).
+                    clon.querySelectorAll('.route-legend-color').forEach(function(el) {
+                        el.style.display = 'inline-block';
+                        el.style.verticalAlign = 'middle';
+                        el.style.marginRight = '0.5rem';
+                        // El swatch en vivo mide 2rem (32px) con borde de 2px:
+                        // box-sizing explícito para que no se achique.
+                        el.style.boxSizing = 'border-box';
+                        el.style.width = '2rem';
+                        el.style.height = '2rem';
+                        el.style.border = '2px solid ' + (darkExport ? '#f8fafc' : '#091426');
+                    });
+                    // Nombres de leyenda: SIN overflow:hidden (html2canvas
+                    // recorta el texto en vertical con overflow + caja fija).
+                    // Línea natural en vez de caja de 2rem: el glifo queda
+                    // centrado frente al swatch; top -4px compensa el baseline
+                    // de monospace que html2canvas pinta un poco más abajo.
+                    clon.querySelectorAll('.route-legend-name').forEach(function(el) {
+                        el.style.display = 'inline-block';
+                        el.style.verticalAlign = 'middle';
+                        el.style.fontFamily = 'monospace';
+                        el.style.fontSize = '0.7rem';
+                        el.style.lineHeight = '1.3';
+                        el.style.height = '';
+                        el.style.position = 'relative';
+                        el.style.top = '-4px';
+                        el.style.overflow = 'visible';
+                        el.style.whiteSpace = 'nowrap';
+                    });
+                    // Altura de item igual a la de la vista: así el panel del
+                    // clon no crece (html2canvas no soporta grid) y no quedan
+                    // filas cortadas ni espacio vacío. box-sizing explícito
+                    // para que el swatch de 2rem + padding quepan sin que
+                    // html2canvas los achique.
+                    var itemLeyendaLive = contenedor.querySelector('.route-legend-item');
+                    var altoItemLeyenda = itemLeyendaLive ? itemLeyendaLive.offsetHeight : 46;
+                    clon.querySelectorAll('.route-legend-item').forEach(function(el) {
+                        el.style.display = 'inline-block';
+                        el.style.width = '31%';
+                        el.style.verticalAlign = 'top';
+                        el.style.boxSizing = 'border-box';
+                        var hItem = Math.max(48, el.offsetHeight || altoItemLeyenda);
+                        el.style.height = hItem + 'px';
+                        el.style.margin = '0 1% 0.9rem 0';
+                    });
+
+                    // Section headings
+                    clon.querySelectorAll('.route-section-heading, .route-legends-heading').forEach(function(el) {
+                        el.style.fontSize = '1rem';
+                    });
+                }
+
+                if (doc.body) { doc.body.style.height = 'auto'; doc.body.style.overflow = 'visible'; }
+                if (doc.documentElement) { doc.documentElement.style.height = 'auto'; doc.documentElement.style.overflow = 'visible'; }
+                if (clon && !altoSonda) altoSonda = Math.ceil(clon.scrollHeight);
+            }
+
+        // Pase sonda: renderiza el clon a 1x1 solo para que prepararClon mida
+        // el alto real; con ese alto el PNG incluye TODAS las leyendas sin
+        // depender de estimaciones del documento vivo.
+        html2canvas(contenedor, {
+            width: 1,
+            height: 1,
+            scale: 1,
+            backgroundColor: fondo,
+            useCORS: true,
+            logging: false,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: windowWidth,
+            windowHeight: windowHeight,
+            onclone: prepararClon
+        }).then(function() {
+            alto = Math.max(alto, altoSonda);
+            scale = Math.min(1.5, 6000 / ancho, 6000 / alto);
+            return html2canvas(contenedor, {
+                width: ancho,
+                height: alto,
+                backgroundColor: fondo,
+                scale: scale,
+                useCORS: true,
+                logging: false,
+                scrollX: 0,
+                scrollY: 0,
+                windowWidth: windowWidth,
+                windowHeight: windowHeight,
+                onclone: prepararClon
+            });
+        }).then(function(canvas) {
+            var dataUrl = canvas.toDataURL('image/png');
+            if (window.go && window.go.main && window.go.main.App && window.go.main.App.GuardarPNGRuta) {
+                window.go.main.App.GuardarPNGRuta(dataUrl).then(function(ruta) {
+                    if (ruta) { if (window.Alpine) Alpine.store('toast').success('PNG guardado en ' + ruta); }
+                    else if (window.Alpine) Alpine.store('toast').warning('No se pudo guardar el PNG.');
+                }).catch(function(err) {
+                    if (window.Alpine) Alpine.store('toast').error('No se pudo guardar el PNG: ' + (err && err.message ? err.message : err));
+                });
+            } else {
+                var enlace = document.createElement('a');
+                enlace.href = dataUrl;
+                enlace.download = 'ruta-procesos.png';
+                enlace.click();
+            }
+        }).catch(function(err) {
+            AppUI.error('No se pudo generar el PNG: ' + (err && err.message ? err.message : err));
+        });
+    };
+
+    // ─── Abrir Modal Crear Leyenda (reset) ───
+    window.abrirCrearLeyenda = function(idJunta) {
+        _editingLeyendaId = null;
+        _editingJuntaId = idJunta;
+        document.getElementById('leyenda-modal-title').textContent = 'Nueva Leyenda';
+        document.getElementById('editar-leyenda-id').value = '';
+        document.getElementById('leyenda-nombre').value = '';
+        document.getElementById('leyenda-color').value = '#FFFFFF';
+        document.getElementById('leyenda-ambito').disabled = false;
+        document.getElementById('leyenda-ambito').value = 'junta';
+        document.getElementById('leyenda-bloquear-wrap').classList.add('hidden');
+        toggleModal('crear-leyenda-modal');
+    };
+
+    // ─── Colorear Celdas del Gantt ───
+    function colorearCeldas() {
+        procesos.forEach(function(p) {
+            if (!p.timeline) return;
+            Object.keys(p.timeline).forEach(function(fecha) {
+                var entries = p.timeline[fecha];
+                if (!entries || !entries.length) return;
+                var td = document.querySelector('td[data-proc="' + p.id + '"][data-fecha="' + fecha + '"]');
+                if (!td) return;
+                var trigger = td.querySelector('.gantt-cell-trigger');
+                if (!trigger) return;
+                var baseAriaLabel = trigger.dataset.baseAriaLabel || trigger.getAttribute('aria-label') || '';
+                trigger.dataset.baseAriaLabel = baseAriaLabel;
+                td.className = td.className.replace('gantt-cell-empty', 'gantt-cell-active');
+                var activeEntryLabels = [];
+                var html = '<div class="gantt-cell-entries" aria-hidden="true">';
+                entries.forEach(function(e) {
+                    var c = esc(e.hex_color || '#333');
+                    var tip = esc(e.status_name || '');
+                    if (e.nota) tip += ': ' + esc(e.nota);
+                    var statusLabel = String(e.status_name || 'Estado sin nombre');
+                    if (e.nota) statusLabel += ', nota: ' + String(e.nota);
+                    activeEntryLabels.push(statusLabel);
+                    html += '<div class="gantt-cell-entry" style="background-color:' + c + '" title="' + tip + '"></div>';
+                });
+                html += '</div>';
+                trigger.innerHTML = html;
+                trigger.setAttribute('aria-label', baseAriaLabel + '. Estados activos: ' + activeEntryLabels.join('; '));
+            });
+        });
+    }
+
+    colorearCeldas();
+
+})();
+</script>

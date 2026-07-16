@@ -1,0 +1,97 @@
+{{if eq (len .Filas) 0}}
+    <p class="text-gray-500 italic">No hay documentos pendientes.</p>
+{{else}}
+    <div class="overflow-x-auto">
+        <table id="tabla-pendientes" class="w-full text-xs text-left border-collapse" style="table-layout: fixed;">
+            <colgroup>
+                <col style="width: 60px">
+                <col style="width: 150px">
+                <col style="width: 280px">
+                <col style="width: 130px">
+                <col style="width: 130px">
+            </colgroup>
+            <thead>
+                <tr class="bg-gray-700/60 text-amber-400 uppercase">
+                    <th class="p-2 text-center whitespace-nowrap">Acción</th>
+                    <th class="p-2 whitespace-nowrap">SOLPED</th>
+                    <th class="p-2">Documento</th>
+                    <th class="p-2 whitespace-nowrap">Estatus</th>
+                    <th class="p-2 whitespace-nowrap">N° proceso</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-700">
+                {{range .Filas}}
+                {{$modulo := rowGetStr . "modulo"}}
+                {{$id := rowGetStr . "id_registro"}}
+                {{$cfg := index $.Modulos $modulo}}
+                <tr class="hover:bg-gray-700/20">
+                    <td class="p-2 text-center whitespace-nowrap">
+                        <button type="button" hx-get="/api/cargar-expediente?modulo={{$modulo}}&id={{$id}}"
+                                hx-target="#form-expediente"
+                                x-on:htmx:after-request="window.abrirFormularioCargado('{{$modulo}}', '{{$id}}', $event.detail.successful)"
+                                aria-label="Editar {{$cfg.Nombre}} #{{$id}}"
+                                class="btn-icon text-edit" title="Editar {{$cfg.Nombre}}"><i class="fas fa-edit"></i></button>
+                    </td>
+                    <td class="p-2 font-semibold whitespace-nowrap overflow-hidden text-ellipsis" title="{{default (rowGetStr . "solped_equiv") ""}}">{{default (rowGetStr . "solped_equiv") "—"}}</td>
+                    <td class="p-2 text-gray-400 overflow-hidden text-ellipsis whitespace-nowrap" title="{{rowGetStr . "documentos"}}">{{truncate (rowGetStr . "documentos") 60}}</td>
+                    <td class="p-2 whitespace-nowrap overflow-hidden text-ellipsis">
+                        <span class="px-2 py-1 whitespace-nowrap {{estatusBadge $.Catalogs (rowGetStr . "estatus")}}">
+                            {{etiquetaEstatus $.Catalogs (rowGetStr . "estatus")}}
+                        </span>
+                    </td>
+                    <td class="p-2 font-mono whitespace-nowrap overflow-hidden text-ellipsis" title="{{default (rowGetStr . "nro_proceso") ""}}">{{default (rowGetStr . "nro_proceso") "—"}}</td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    <script>
+        (function () {
+            var table = document.getElementById('tabla-pendientes');
+            if (!table) return;
+            var KEY = 'baseaccess_pendientes_col_widths';
+            var defaults = [60, 150, 280, 130, 130];
+            var cols = Array.prototype.slice.call(table.querySelectorAll('colgroup col'));
+            if (!cols.length) return;
+            var widths = defaults.slice();
+            try {
+                var saved = JSON.parse(localStorage.getItem(KEY));
+                if (Array.isArray(saved) && saved.length === widths.length) {
+                    saved.forEach(function (w, i) { if (w >= 40) widths[i] = w; });
+                }
+            } catch (e) {}
+            cols.forEach(function (col, i) { col.style.width = widths[i] + 'px'; });
+            function persistir() {
+                widths = cols.map(function (c) { return Math.max(40, parseFloat(c.style.width) || defaults[0]); });
+                try { localStorage.setItem(KEY, JSON.stringify(widths)); } catch (e) {}
+            }
+            table.querySelectorAll('thead th').forEach(function (th, idx) {
+                th.style.position = 'relative';
+                var resizer = document.createElement('div');
+                resizer.className = 'col-resizer';
+                th.appendChild(resizer);
+                resizer.addEventListener('pointerdown', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    resizer.setPointerCapture?.(e.pointerId);
+                    var startX = e.clientX;
+                    var startW = parseFloat(cols[idx].style.width) || widths[idx];
+                    function onMove(ev) {
+                        var newW = Math.max(40, startW + (ev.clientX - startX));
+                        cols[idx].style.width = newW + 'px';
+                    }
+                    function onUp() {
+                        persistir();
+                        resizer.releasePointerCapture?.(e.pointerId);
+                        resizer.removeEventListener('pointermove', onMove);
+                        resizer.removeEventListener('pointerup', onUp);
+                        resizer.removeEventListener('pointercancel', onUp);
+                    }
+                    resizer.addEventListener('pointermove', onMove);
+                    resizer.addEventListener('pointerup', onUp);
+                    resizer.addEventListener('pointercancel', onUp);
+                });
+            });
+        })();
+    </script>
+{{end}}

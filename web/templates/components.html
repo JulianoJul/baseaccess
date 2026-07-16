@@ -1,0 +1,366 @@
+{{define "form_buttons_alpine"}}
+<div class="modal-panel-footer sticky bottom-0 bg-gray-800 border-t border-gray-700 p-4 flex flex-wrap justify-end gap-3">
+    <span class="sr-only" role="status" aria-live="polite" id="form-status"></span>
+    {{if .Registro}}
+    <button type="button" id="btn-eliminar"
+            hx-post="/api/eliminar-expediente?modulo={{.Modulo}}"
+            hx-include="#f-{{.IDColumna}}"
+             hx-confirm="¿Confirmar eliminación final del registro #{{rowGetStr .Registro .IDColumna}}?"
+             hx-swap="none"
+             hx-on::after-request="if(event.detail.successful){ window.Alpine.store('toast').success('Registro eliminado'); window.Alpine.store('modals').cerrar('form-modal'); window.refrescarTabla(); window.refrescarPendientes?.(); }else{ window.Alpine.store('toast').error('Error al eliminar'); }"
+             class="btn btn-danger" aria-label="Eliminar registro">Eliminar</button>
+    {{end}}
+    <button type="button" aria-label="Guardar registro"
+            hx-post="/api/guardar-expediente?modulo={{.Modulo}}"
+            hx-include="#form-expediente"
+            hx-swap="none"
+            x-on:htmx:before-request="if(!window.prepararFormularioAntesGuardar()) $event.preventDefault()"
+            hx-on::after-request="if(event.detail.successful){ window.Alpine.store('toast').success('Registro guardado'); window.Alpine.store('modals').cerrar('form-modal'); window.refrescarTabla(); window.refrescarPendientes?.(); }else{ window.manejarErrorGuardado(event, '{{.Modulo}}'); }"
+            class="btn btn-primary btn-lg">Guardar</button>
+</div>
+{{end}}
+
+{{define "form_input_text_alpine"}}
+<div{{if .GridSpan}} class="{{.GridSpan}}"{{end}}{{if .ExcelOrder}} data-orden-excel="{{.ExcelOrder}}"{{end}}>
+    <label class="label" for="f-{{.Name}}">{{.Label}}</label>
+    <input type="{{default "text" .Type}}" id="f-{{.Name}}" name="{{.Name}}"
+           class="input"
+           x-model="registro.{{.Name}}"
+           {{if .ExtraAttrs}}{{.ExtraAttrs}}{{end}}>
+</div>
+{{end}}
+
+{{define "form_input_date_alpine"}}
+<div{{if .GridSpan}} class="{{.GridSpan}}"{{end}}{{if .ExcelOrder}} data-orden-excel="{{.ExcelOrder}}"{{end}}>
+    <label class="label" for="f-{{.Name}}">{{.Label}}</label>
+    <input type="date" id="f-{{.Name}}" name="{{.Name}}"
+           class="input"
+           :value="registro.{{.Name}}"
+           @focus="$el.dataset.previousValue = registro.{{.Name}} || ''"
+           @input="if ($event.target.value && fechaCompletaOpcional($event.target.value)) registro.{{.Name}} = $event.target.value"
+           @change="const fv = $event.target.value; const invalida = $event.target.validity?.badInput || (fv && !fechaCompletaOpcional(fv)); if (invalida) { Alpine.store('toast').mostrar('Fecha incompleta o inválida; revisa el año', 'error'); } else { registro.{{.Name}} = fv; validarFechas(); }">
+</div>
+{{end}}
+
+{{define "form_input_number_alpine"}}
+<div{{if .GridSpan}} class="{{.GridSpan}}"{{end}}{{if .ExcelOrder}} data-orden-excel="{{.ExcelOrder}}"{{end}}>
+    <label class="label" for="f-{{.Name}}">{{.Label}}</label>
+    <input type="text" {{if .Int}}inputmode="numeric"{{else}}inputmode="decimal"{{end}} id="f-{{.Name}}" name="{{.Name}}"
+           class="input"
+           {{if not .Int}}x-currency{{end}}
+           x-model="registro.{{.Name}}"
+           {{if .ExtraAttrs}}{{.ExtraAttrs}}{{end}}>
+</div>
+{{end}}
+
+{{define "form_input_monto_alpine"}}
+<div{{if .GridSpan}} class="{{.GridSpan}}"{{end}}{{if .ExcelOrder}} data-orden-excel="{{.ExcelOrder}}"{{end}}{{if .HiddenExpr}} x-show="!{{.HiddenExpr}}" x-cloak{{end}}>
+    <label class="label" for="f-{{.Name}}">{{if .LabelExpr}}<span x-text="{{.LabelExpr}}">{{.Label}}</span>{{else}}{{.Label}}{{end}}</label>
+    <input type="text" inputmode="decimal" id="f-{{.Name}}" name="{{.Name}}"
+           class="input"
+           x-currency
+           :value="registro.{{.Name}}"
+           @input="onMontoInput($event, '{{.Origen}}', '{{.Name}}')"
+           {{if .DisabledExpr}}:disabled="{{.DisabledExpr}}"{{end}}
+           {{if .ExtraAttrs}}{{.ExtraAttrs}}{{end}}>
+</div>
+{{end}}
+
+{{define "form_input_spin_alpine"}}
+<div{{if .GridSpan}} class="{{.GridSpan}}"{{end}}{{if .ExcelOrder}} data-orden-excel="{{.ExcelOrder}}"{{end}}>
+    <label class="label" for="f-{{.Name}}">{{.Label}}</label>
+    <div class="flex items-stretch">
+        <input type="text" inputmode="numeric" id="f-{{.Name}}" name="{{.Name}}"
+               class="input border-r-0 flex-1 min-w-0"
+               x-model="registro.{{.Name}}">
+        <div class="flex flex-col">
+             <button type="button" aria-label="Incrementar {{.Label}}" @click="spinFrente(1)"
+                    class="flex-1 flex items-center justify-center px-2.5 text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-300 border border-gray-600 border-l-0 border-b-0 transition-colors">
+                <i class="fas fa-plus leading-none"></i>
+            </button>
+             <button type="button" aria-label="Disminuir {{.Label}}" @click="spinFrente(-1)"
+                    class="flex-1 flex items-center justify-center px-2.5 text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-300 border border-gray-600 border-l-0 transition-colors">
+                <i class="fas fa-minus leading-none"></i>
+            </button>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "form_input_tiempo_ejecucion_alpine"}}
+<div data-orden-excel="{{.ExcelOrder}}">
+    <label class="label" for="f-tiempo_ejecucion">Tiempo de Ejecución</label>
+    <input type="text" id="f-tiempo_ejecucion" name="tiempo_ejecucion" class="input"
+           x-model="registro.tiempo_ejecucion"
+           placeholder="ej: 120"
+           @blur="appendDias()">
+</div>
+{{end}}
+
+{{define "form_textarea_alpine"}}
+<div{{if .GridSpan}} class="{{.GridSpan}}"{{end}}{{if .ExcelOrder}} data-orden-excel="{{.ExcelOrder}}"{{end}}>
+    <label class="label" for="f-{{.Name}}">{{.Label}}</label>
+    <textarea id="f-{{.Name}}" name="{{.Name}}" rows="{{default "2" .Rows}}"
+              class="input"
+              x-model="registro.{{.Name}}"></textarea>
+</div>
+{{end}}
+
+{{define "form_select_alpine"}}
+<div class="{{if .GridSpan}}{{.GridSpan}} {{end}}{{if eq .CatalogName "estatus_detalle"}}form-status-field{{end}}"{{if .ExcelOrder}} data-orden-excel="{{.ExcelOrder}}"{{end}}{{if .HiddenExpr}} x-show="!{{.HiddenExpr}}" x-cloak{{end}}>
+    <label class="label{{if eq .CatalogName "estatus_detalle"}} form-status-label{{end}}" for="f-{{.Name}}">{{if .LabelExpr}}<span x-text="{{.LabelExpr}}">{{.Label}}</span>{{else}}{{.Label}}{{end}}</label>
+    <select id="f-{{.Name}}" name="{{.Name}}" class="input{{if eq .CatalogName "estatus_detalle"}} estatus-select{{end}}" data-catalog-name="{{.CatalogName}}"
+            {{if eq .CatalogName "estatus_detalle"}}:class="estatusClaseSelect(registro.{{.Name}})"{{end}}
+            x-model="registro.{{.Name}}"
+            {{if .DisabledExpr}}:disabled="{{.DisabledExpr}}"{{end}}
+            {{if .Onchange}}@change="{{.Onchange}}"{{end}}>
+        <option value=""></option>
+        {{$catList := index .Catalogs .CatalogName}}
+        {{$registro := .Registro}}
+        {{$name := .Name}}
+        {{$catalogName := .CatalogName}}
+        {{range $catList}}
+        {{if or (ne $catalogName "estatus_detalle") (and (ne .Nombre "PENDIENTE") (ne .Nombre "FIRMADO")) (and $registro (isSelected .ID (rowGetStr $registro $name)))}}
+        <option value="{{.ID}}" {{if .IDGerencia}}data-id-gerencia="{{.IDGerencia}}"{{end}}
+                {{if eq $catalogName "estatus_detalle"}}data-visualizacion="{{.Visualizacion}}"{{end}}
+                {{if $registro}}{{if isSelected .ID (rowGetStr $registro $name)}}selected{{end}}{{end}}>{{.Nombre}}</option>
+        {{end}}
+        {{end}}
+    </select>
+</div>
+{{end}}
+
+{{define "form_documentos_multiselect"}}
+<div class="lg:col-span-1" data-orden-excel="{{.ExcelOrder}}" x-data="{ elegido: '' }">
+    <label class="label" for="f-documentos-catalogo">Documentos</label>
+    <div class="documents-box">
+        <template x-for="doc in documentosSeleccionados" :key="'d' + doc.id">
+            <span class="doc-chip">
+                <span class="doc-chip-text" x-text="doc.nombre"></span>
+                <button type="button" class="doc-chip-remove" @click="quitarDocumento(doc.id)" title="Quitar documento" aria-label="Quitar documento">&times;</button>
+            </span>
+        </template>
+        <template x-for="(txt, i) in documentosLibres" :key="'l' + i + '-' + txt">
+            <span class="doc-chip">
+                <span class="doc-chip-text" x-text="txt"></span>
+                <button type="button" class="doc-chip-remove" @click="quitarDocumentoLibre(txt)" title="Quitar documento" aria-label="Quitar documento">&times;</button>
+            </span>
+        </template>
+        <span class="text-sm text-gray-500" x-show="!hayDocumentos()">No hay documentos seleccionados.</span>
+    </div>
+    <div class="flex gap-2 mt-2 flex-col sm:flex-row">
+        <select id="f-documentos-catalogo" class="input w-full" data-catalog-name="documento" x-model="elegido" @change="if(elegido){ agregarDocumento(elegido); elegido = '' }">
+            <option value="">Agregar del catálogo...</option>
+            {{$catalogos := index .Catalogs "documento"}}
+            {{range $catalogos}}
+            {{if or (eq .Modulo "") (eq .Modulo "global") (eq .Modulo $.Modulo)}}
+            <option value="{{.ID}}" data-modulo="{{.Modulo}}">{{.Nombre}}</option>
+            {{end}}
+            {{end}}
+        </select>
+        <div class="flex gap-2">
+            <label class="sr-only" for="f-documento-libre">Escribir documento</label>
+            <input type="text" id="f-documento-libre" class="input flex-1 min-w-0" x-model="documentoLibre"
+                   @keydown.enter.prevent="agregarDocumentoLibre()"
+                   placeholder="Escribir documento...">
+            <button type="button" class="btn btn-secondary btn-xs whitespace-nowrap" @click="agregarDocumentoLibre()" title="Agregar documento escrito" aria-label="Agregar documento escrito">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+    </div>
+    <template x-for="doc in documentosSeleccionados" :key="'h' + doc.id">
+        <input type="hidden" name="id_documento" :value="doc.id">
+    </template>
+    <input type="hidden" name="documentos_texto" x-effect="$el.value = (documentosLibres || []).join(' / ')">
+</div>
+{{end}}
+
+{{define "form_gerencia_superintendencia_alpine"}}
+<div x-data="filtroSuperintendencias(
+    {{jsonEncode (index .Catalogs "superintendencia")}}
+)">
+    {{template "form_select_alpine" dict "Label" "Gerencia" "Name" "id_gerencia" "CatalogName" "gerencia" "Catalogs" .Catalogs "Registro" .Registro "Onchange" "registro.id_superintendencia = ''" "ExcelOrder" .ExcelOrderGerencia}}
+    <div{{if .ExcelOrderSuperintendencia}} data-orden-excel="{{.ExcelOrderSuperintendencia}}"{{end}}>
+        <label class="label" for="f-id_superintendencia">Superintendencia</label>
+        <select id="f-id_superintendencia" name="id_superintendencia" class="input" data-catalog-name="superintendencia"
+                x-model="registro.id_superintendencia"
+                :disabled="!registro.id_gerencia"
+                @change="if (!registro.id_gerencia) { registro.id_superintendencia = ''; $el.value = '' }"
+                x-effect="sincronizarSuperintendencia($el)">
+            <option value=""></option>
+            <template x-for="sup in superintendenciasFiltradas" :key="sup.id">
+                <option :value="sup.id" x-text="sup.nombre">
+                </option>
+            </template>
+        </select>
+    </div>
+</div>
+{{end}}
+
+{{define "form_emisor_receptor_alpine"}}
+{{template "form_select_alpine" dict "Label" "Emisor" "Name" "id_emisor" "CatalogName" "responsables" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" .ExcelOrderEmisor}}
+{{template "form_select_alpine" dict "Label" "Receptor" "Name" "id_receptor" "CatalogName" "responsables" "Catalogs" .Catalogs "Registro" .Registro "ExcelOrder" .ExcelOrderReceptor}}
+{{end}}
+
+{{define "form_hidden_id_alpine"}}
+<input type="hidden" id="f-{{.IDColumna}}" name="{{.IDColumna}}"
+       x-model="registro.{{.IDColumna}}"
+       value="{{if .Registro}}{{rowGetStr .Registro .IDColumna}}{{end}}">
+{{end}}
+
+{{define "tabla_empty_row"}}
+<tr><td colspan="{{.Colspan}}" class="p-12 text-center text-gray-500">No hay registros en la base de datos o que coincidan con la búsqueda.</td></tr>
+{{end}}
+
+{{define "tabla_estatus_badge"}}
+<span class="px-2 py-1 text-xs whitespace-nowrap {{estatusBadge .Catalogs .Estatus}}">{{etiquetaEstatus .Catalogs .Estatus}}</span>
+{{end}}
+
+{{define "tabla_action_buttons_alpine"}}
+<td class="p-3 text-center">
+    <button type="button" class="btn-icon text-link" id="btn-{{.IDVal}}" title="Ver detalle" aria-label="Ver detalle del registro {{.IDVal}}"><i class="fas fa-plus"></i></button>
+</td>
+<td class="p-3 text-center space-x-1.5 whitespace-nowrap">
+    <button type="button" @click.stop
+            hx-get="/api/cargar-expediente?modulo={{.Modulo}}&id={{.IDVal}}"
+            hx-target="#form-expediente"
+            x-on:htmx:after-request="window.abrirFormularioCargado('{{.Modulo}}', '{{.IDVal}}', $event.detail.successful)"
+            class="btn-icon text-edit" title="Editar" aria-label="Editar registro {{.IDVal}}"><i class="fas fa-edit"></i></button>
+    <button type="button" @click.stop
+            :class="estaFijado({{.IDVal}}, '{{.Modulo}}') ? 'btn-icon text-emerald-500 hover:text-emerald-400' : 'btn-icon text-blue-500 hover:text-blue-400'"
+            @click="toggle({{.IDVal}}, '{{.Solped}}', '{{.Modulo}}')"
+            title="Anclar" aria-label="Anclar registro {{.IDVal}}" :id="'pin-btn-' + {{.IDVal}}">
+        <i class="fas fa-thumbtack rotate-45 text-xs"></i>
+    </button>
+</td>
+{{end}}
+
+{{define "tabla_subrow_detalle_completo"}}
+<div class="subrow-card space-y-2 text-xs">
+    <h4><i class="fas fa-info-circle mr-1"></i> Detalle del registro</h4>
+    {{$reg := .Registro}}
+    {{$etiquetas := dict
+        "id_expediente" "N° Correlativo" "id_requisicion" "N° Correlativo" "id_memorandum" "N° Correlativo"
+        "id_recobro" "N° Correlativo" "id_valuacion" "N° Correlativo" "id_aprobacion_jd" "N° Correlativo"
+        "id_certificacion_bdu" "N° Correlativo" "id_vacacion" "N° Correlativo" "id_reposo_medico" "N° Correlativo"
+        "gerencia" "Gerencia" "superintendencia" "Superintendencia" "emisor" "Emisor" "receptor" "Receptor"
+        "documentos" "Documento" "estatus_detalle" "Estatus Detalle"
+        "solped" "SOLPED" "nro_proceso" "Nro. Proceso" "nro_proforma" "Nro. Proforma"
+        "descripcion_proceso" "Descripción del Proceso" "descripcion_materiales" "Descripción de Materiales"
+        "serial_equipo" "Serial del Equipo" "pase_sicesma" "Pase SICESMA" "asunto" "Asunto"
+        "anio" "Año" "cantidad_dias" "Cantidad de Días" "dias_periodo" "Días Período"
+        "fecha_desde" "Desde" "fecha_hasta" "Hasta" "fecha_inicio" "Fecha Inicio" "fecha_final" "Fecha Final"
+        "fecha_recibido" "Fecha Recibido" "fecha_devuelto" "Fecha Devuelto"
+        "fecha_creacion" "Fecha Creación" "fecha_actualizacion" "Última Modificación"
+        "fecha_presupuesto_base" "Fecha Presupuesto Base" "fecha_firma_contrato" "Fecha Firma Contrato"
+        "periodo_valuacion_desde" "Período Valuación Desde" "periodo_valuacion_hasta" "Período Valuación Hasta"
+        "cantidad_frentes" "Cant. Frentes" "nro_acta_apertura" "Nro. Acta Apertura" "nro_resolucion_jd" "Nro. Resolución JD"
+        "nro_contrato_sicac" "Nro. Contrato SICAC" "nro_contrato_sap" "Nro. Contrato SAP"
+        "tiempo_ejecucion" "Tiempo Ejecución" "plan_contrataciones" "Plan Contratación"
+        "modalidad_contratacion" "Modalidad" "art" "ART" "tipo_contrato" "Tipo Contrato"
+        "resultados_proceso" "Resultado Proceso" "empresa_adjudicada" "Empresa Adjudicada"
+        "presupuesto_base_usd" "Presupuesto Base (USD)" "presupuesto_base_bs" "Presupuesto Base (Bs)"
+        "monto_adjudicado_usd" "Monto Adjudicado (USD)" "monto_adjudicado_bs" "Monto Adjudicado (Bs)"
+        "monto_valuacion" "Monto Valuación" "monto_contrato" "Monto Contrato" "monto_ejecutado" "Monto Ejecutado"
+        "monto_pagado" "Monto Pagado" "costo_servicio_usd" "Costo del Servicio ($)" "servicios" "Servicios"
+        "beneficios" "Beneficios" "nota_debito_reverso" "Nota de Débito (Reverso)"
+        "presupuesto_base_total_usd" "Presupuesto Base Total ($)" "monto_adjudicado_total_usd" "Monto Adjudicado Total ($)"
+        "observaciones_entrega" "Observaciones de la Entrega"}}
+    {{$dinero := dict
+        "presupuesto_base_bs" "Bs" "presupuesto_base_usd" "$"
+        "monto_adjudicado_bs" "Bs" "monto_adjudicado_usd" "$" "monto_valuacion" "$"
+        "presupuesto_base_total_usd" "$" "monto_adjudicado_total_usd" "$"
+        "monto_contrato" "$" "monto_ejecutado" "$" "monto_pagado" "$"
+        "costo_servicio_usd" "$" "servicios" "$" "beneficios" "$" "nota_debito_reverso" "$"}}
+    <div class="subrow-fields">
+        {{$orden := .ExcelOrder}}
+        {{range $k := $orden}}
+        {{$label := index $etiquetas $k}}
+        {{if $label}}
+        {{if ne $k "fecha_creacion"}}
+        {{if ne $k "fecha_actualizacion"}}
+        {{$str := rowGetStr $reg $k}}
+        {{if $str}}
+        <div class="subrow-field" data-field="{{$k}}">
+            <span class="text-gray-400 shrink-0">{{$label}}:</span>
+            <span class="text-gray-200 break-words min-w-0">{{if index $dinero $k}}{{if rowGetNum $reg $k}}{{index $dinero $k}} {{formatNum (rowGet $reg $k)}}{{else}}{{$str}}{{end}}{{else}}{{$str}}{{end}}</span>
+        </div>
+        {{end}}
+        {{end}}
+        {{end}}
+        {{end}}
+        {{end}}
+        {{range $k, $v := $reg}}
+        {{$label := index $etiquetas $k}}
+        {{if $label}}
+        {{if ne $k "fecha_creacion"}}
+        {{if ne $k "fecha_actualizacion"}}
+        {{$visto := false}}
+        {{range $o := $orden}}{{if eq $o $k}}{{$visto = true}}{{end}}{{end}}
+        {{if not $visto}}
+        {{$str := rowGetStr $reg $k}}
+        {{if $str}}
+        <div class="subrow-field" data-field="{{$k}}">
+            <span class="text-gray-400 shrink-0">{{$label}}:</span>
+            <span class="text-gray-200 break-words min-w-0">{{if index $dinero $k}}{{if rowGetNum $reg $k}}{{index $dinero $k}} {{formatNum (rowGet $reg $k)}}{{else}}{{$str}}{{end}}{{else}}{{$str}}{{end}}</span>
+        </div>
+        {{end}}
+        {{end}}
+        {{end}}
+        {{end}}
+        {{end}}
+        {{end}}
+    </div>
+    <div class="pt-2 border-t border-gray-700/40 mt-2">
+        <button type="button" @click.stop
+                 aria-label="Ver historial del registro {{.IDVal}}"
+                 hx-get="/api/historial?modulo={{.Modulo}}&id={{.IDVal}}"
+                 hx-target="#historial-cuerpo"
+                 hx-swap="innerHTML"
+                 hx-on::before-request="window.actualizarTituloHistorial('{{.IDVal}}'); document.getElementById('historial-cuerpo').innerHTML = '<div class=\'history-loading\'>Cargando historial...</div>';"
+                 hx-on::after-request="if(event.detail.successful){ window.actualizarTituloHistorial('{{.IDVal}}'); window.Alpine.store('modals').abrir('historial-modal'); }else{ document.getElementById('historial-cuerpo').innerHTML = '<div class=\'history-error\'>No se pudo cargar el historial.</div>'; }"
+                 class="text-xs text-teal-400 hover:text-teal-300 font-semibold">
+            <i class="fas fa-clipboard-list mr-1"></i> Ver Historial
+        </button>
+    </div>
+</div>
+{{end}}
+
+{{define "tabla_subrow_observaciones_notas"}}
+<div class="mt-4 border-t border-gray-700/50 pt-4">
+    {{$dev := rowGetStr .Registro "fecha_devuelto"}}
+    {{$rec := rowGetStr .Registro "fecha_recibido"}}
+    {{$doc := default (rowGetStr .Registro "documentos") (rowGetStr .Registro "documentos_texto")}}
+    {{$est := default (rowGetStr .Registro "estatus_detalle") "PENDIENTE"}}
+    {{$autoLine := ""}}
+    {{if $dev}}{{$autoLine = printf "%sFecha Devuelto: %s, " $autoLine $dev}}{{end}}
+    {{if not $dev}}{{if $rec}}{{$autoLine = printf "%sFecha Recibido: %s, " $autoLine $rec}}{{end}}{{end}}
+    {{if $doc}}{{$autoLine = printf "%sDocumento: %s, " $autoLine $doc}}{{end}}
+    {{$autoLine = printf "%sEstatus: %s" $autoLine $est}}
+    <div class="record-note p-4 border text-xs cursor-pointer transition-colors"
+         hx-get="/api/historial?modulo={{.Modulo}}&id={{.IDVal}}"
+          hx-target="#historial-cuerpo"
+          hx-swap="innerHTML"
+          hx-on::before-request="window.actualizarTituloHistorial('{{.IDVal}}'); document.getElementById('historial-cuerpo').innerHTML = '<div class=\'history-loading\'>Cargando historial...</div>';"
+          hx-on::after-request="if(event.detail.successful){ window.actualizarTituloHistorial('{{.IDVal}}'); window.Alpine.store('modals').abrir('historial-modal'); }else{ document.getElementById('historial-cuerpo').innerHTML = '<div class=\'history-error\'>No se pudo cargar el historial.</div>'; }"
+          @click.stop
+         title="Ver historial completo de cambios">
+        <span class="text-gray-400 font-bold block mb-2"><i class="fas fa-pencil-alt mr-1"></i> Últ. Observación <i class="fas fa-external-link-alt text-teal-500 text-[10px] ml-1"></i></span>
+        <div class="text-gray-400 whitespace-pre-wrap">{{$autoLine}}</div>
+        {{$obs := rowGetStr .Registro "observaciones"}}
+        {{if $obs}}
+        <div class="border-t border-gray-700/40 pt-2 mt-2 text-gray-300 italic whitespace-pre-wrap"
+             x-data="{ txt: {{jsonEncode $obs}} }"
+             x-text="txt.includes('\n---\n') ? txt.split('\n---\n')[1].trim().split('\n').pop().trim() : (txt.startsWith('Fecha Devuelto:') || txt.startsWith('Fecha Recibido:')) ? '' : txt.split('\n').pop().trim()"></div>
+        {{end}}
+    </div>
+</div>
+{{if rowGetStr .Registro "notas"}}
+<div class="mt-4 border-t border-gray-700/50 pt-4">
+    <div class="record-note p-4 border text-xs">
+        <span class="text-gray-400 font-bold block mb-2"><i class="fas fa-sticky-note mr-1"></i> Notas</span>
+        <p class="text-gray-300 whitespace-pre-wrap">{{rowGetStr .Registro "notas"}}</p>
+    </div>
+</div>
+{{end}}
+{{end}}

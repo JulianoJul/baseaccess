@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} | BaseAccess</title>
+    <script>
+        (function () {
+            var themeKey = 'baseaccess_theme';
+
+            function validTheme(theme) {
+                return theme === 'light' || theme === 'dark' ? theme : null;
+            }
+
+            function parentBody() {
+                try {
+                    return window.parent !== window ? window.parent.document.body : null;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function preferredTheme() {
+                try {
+                    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                } catch (error) {
+                    return 'light';
+                }
+            }
+
+            function applyTheme() {
+                var body = parentBody();
+                var theme = body ? validTheme(body.dataset.theme) : null;
+
+                if (!theme) {
+                    try {
+                        theme = validTheme(localStorage.getItem(themeKey));
+                    } catch (error) {
+                        theme = null;
+                    }
+                }
+
+                theme = theme || preferredTheme();
+                document.documentElement.dataset.theme = theme;
+                aplicarTemaACapturas(theme);
+            }
+
+            // Las capturas canónicas están en tema oscuro (img/…); con tema
+            // claro se apunta a la variante img/light/…, con respaldo a la
+            // canónica si la variante clara no existe.
+            function aplicarTemaACapturas(theme) {
+                var images = document.querySelectorAll('.manual-content img[src]');
+                for (var i = 0; i < images.length; i++) {
+                    var img = images[i];
+                    var actual = img.getAttribute('src');
+                    var canonica = actual.replace(/^img\/light\//, 'img/');
+                    var deseada = theme === 'light' ? canonica.replace(/^img\//, 'img/light/') : canonica;
+                    img.setAttribute('data-src-canonica', canonica);
+                    if (actual !== deseada) img.setAttribute('src', deseada);
+                }
+            }
+
+            function enlazarRespaldoCapturas() {
+                var images = document.querySelectorAll('.manual-content img[src]');
+                for (var i = 0; i < images.length; i++) {
+                    images[i].addEventListener('error', function (event) {
+                        var img = event.currentTarget;
+                        var canonica = img.getAttribute('data-src-canonica');
+                        if (canonica && img.getAttribute('src') !== canonica) {
+                            img.setAttribute('src', canonica);
+                        }
+                    });
+                }
+            }
+
+            applyTheme();
+
+            document.addEventListener('DOMContentLoaded', function () {
+                var body = parentBody();
+                if (body) {
+                    new MutationObserver(applyTheme).observe(body, {
+                        attributes: true,
+                        attributeFilter: ['data-theme']
+                    });
+                }
+
+                window.addEventListener('storage', function (event) {
+                    if (event.key === themeKey || event.key === null) {
+                        applyTheme();
+                    }
+                });
+
+                enlazarRespaldoCapturas();
+                applyTheme();
+            });
+        }());
+    </script>
+    <link href="/manual.css" rel="stylesheet">
+</head>
+<body>
+    <header class="manual-toolbar">
+        <a class="manual-home" href="/manual/">BaseAccess / Manual de usuario</a>
+        <nav class="manual-navigation" aria-label="Navegación del manual">
+            {{if .Previous}}<a href="{{.Previous.Href}}" aria-label="Anterior: {{.Previous.Title}}">Anterior</a>{{else}}<span role="link" aria-disabled="true" tabindex="-1">Anterior</span>{{end}}
+            {{if .Next}}<a href="{{.Next.Href}}" aria-label="Siguiente: {{.Next.Title}}">Siguiente</a>{{else}}<span role="link" aria-disabled="true" tabindex="-1">Siguiente</span>{{end}}
+        </nav>
+    </header>
+    <main class="manual-page">
+        <article class="manual-content">{{.Content}}</article>
+    </main>
+</body>
+</html>

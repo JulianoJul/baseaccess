@@ -1,0 +1,560 @@
+<div class="bg-gray-800 shadow-xl overflow-hidden border border-gray-700 w-full"
+     data-modulo-nombre="{{(index .Modulos .ActiveModule).Nombre}}"
+     x-data="fijados">
+    <input type="hidden" id="active-module-val" name="modulo" value="{{.ActiveModule}}">
+
+    <div class="overflow-x-auto w-full pb-2">
+            <table class="text-left border-collapse min-w-full w-full">
+            <thead>
+                <tr class="bg-gray-700/60 text-teal-400 text-xs uppercase tracking-wider border-b border-gray-700">
+                    <th class="p-3 text-center whitespace-nowrap w-10">
+                        <input type="checkbox" id="seleccion-todas" class="accent-teal-500 cursor-pointer" title="Seleccionar todo" aria-label="Seleccionar todas las filas" @click.stop>
+                    </th>
+                    <th class="p-3 text-center whitespace-nowrap">Ver</th>
+                    <th class="p-3 text-center whitespace-nowrap">Acción</th>
+                    {{if eq .ActiveModule "expedientes"}}
+                    <th class="p-3 whitespace-nowrap">SOLPED</th>
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap">Descripción</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus Detalle</th>
+                    <th class="p-3 whitespace-nowrap col-w-120">Nro Proceso</th>
+                    {{else if eq .ActiveModule "requisiciones"}}
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap">Descripción</th>
+                    <th class="p-3 whitespace-nowrap col-w-130">Equipo/Serial</th>
+                    <th class="p-3 whitespace-nowrap col-w-120">Pase Sicesma</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    {{else if eq .ActiveModule "memorandums"}}
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap">Asunto</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    <th class="p-3 whitespace-nowrap col-w-120">Recibido</th>
+                    {{else if eq .ActiveModule "recobros"}}
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap">Asunto</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    {{else if eq .ActiveModule "valuaciones"}}
+                    <th class="p-3 whitespace-nowrap">SOLPED</th>
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap">Descripción</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    <th class="p-3 whitespace-nowrap col-w-120">Monto Valuación</th>
+                    {{else if eq .ActiveModule "aprobacion_jd"}}
+                    <th class="p-3 whitespace-nowrap">SOLPED</th>
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap">Descripción</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    <th class="p-3 whitespace-nowrap col-w-120">Presupuesto (Bs)</th>
+                    {{else if eq .ActiveModule "certificacion_bdu"}}
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap col-w-140">Presupuesto Total USD</th>
+                    <th class="p-3 whitespace-nowrap col-w-120">Monto Contrato</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    {{else if eq .ActiveModule "vacaciones"}}
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap col-w-100">Año</th>
+                    <th class="p-3 whitespace-nowrap col-w-100">Días</th>
+                    <th class="p-3 whitespace-nowrap">Desde</th>
+                    <th class="p-3 whitespace-nowrap">Hasta</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    {{else if eq .ActiveModule "reposos_medicos"}}
+                    <th class="p-3 whitespace-nowrap col-w-150">Gerencia</th>
+                    <th class="p-3 whitespace-nowrap">Documento</th>
+                    <th class="p-3 whitespace-nowrap col-w-100">Días</th>
+                    <th class="p-3 whitespace-nowrap">Desde</th>
+                    <th class="p-3 whitespace-nowrap">Hasta</th>
+                    <th class="p-3 whitespace-nowrap col-w-220">Estatus</th>
+                    {{end}}
+                </tr>
+            </thead>
+            <tbody id="tabla-cuerpo" class="divide-y divide-gray-700 text-sm">
+            {{$colspan := 9}}
+            {{if eq .ActiveModule "memorandums"}}{{$colspan = 8}}{{end}}
+            {{if eq .ActiveModule "recobros"}}{{$colspan = 7}}{{end}}
+            {{if eq .ActiveModule "certificacion_bdu"}}{{$colspan = 8}}{{end}}
+            {{if eq .ActiveModule "vacaciones"}}{{$colspan = 10}}{{end}}
+            {{if eq .ActiveModule "reposos_medicos"}}{{$colspan = 9}}{{end}}
+            {{if eq (len .Filas) 0}}
+                {{template "tabla_empty_row" dict "Colspan" $colspan}}
+            {{else}}
+                {{$modulo := .ActiveModule}}
+                {{range $i, $row := .Filas}}
+                {{$IDColumna := (index $.Modulos $modulo).IDColumna}}
+                {{$idVal := rowGetStr $row $IDColumna}}
+                <tr class="hover:bg-gray-700/20 transition-colors cursor-pointer border-gray-700"
+                    @click="const sub = document.getElementById('subfila-{{$idVal}}'); const btn = document.getElementById('btn-{{$idVal}}'); if(sub && btn){ sub.classList.toggle('hidden'); btn.innerHTML = sub.classList.contains('hidden') ? '<i class=\'fas fa-plus\'></i>' : '<i class=\'fas fa-minus\'></i>'; }">
+                    <td class="p-3 text-center">
+                        <input type="checkbox" class="fila-check accent-teal-500 cursor-pointer" data-id="{{$idVal}}" title="Seleccionar" aria-label="Seleccionar registro {{$idVal}}" @click.stop>
+                    </td>
+                    {{template "tabla_action_buttons_alpine" dict "IDVal" $idVal "Modulo" $modulo "Solped" (rowGetStr $row "solped")}}
+                    {{if eq $modulo "expedientes"}}
+                    <td class="p-3 font-semibold text-gray-200 truncate" title="{{rowGetStr $row "solped"}}">{{default (rowGetStr $row "solped") "SIN SOLPED"}}</td>
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "descripcion_proceso"}}">{{rowGetStr $row "descripcion_proceso"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    <td class="p-3 text-gray-300 font-mono text-xs truncate" title="{{rowGetStr $row "nro_proceso"}}">{{default (rowGetStr $row "nro_proceso") "N/A"}}</td>
+                    {{else if eq $modulo "requisiciones"}}
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "descripcion_materiales"}}">{{rowGetStr $row "descripcion_materiales"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "serial_equipo"}}">{{default (rowGetStr $row "serial_equipo") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate">{{default (rowGetStr $row "pase_sicesma") "N/A"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    {{else if eq $modulo "memorandums"}}
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "asunto"}}">{{rowGetStr $row "asunto"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    <td class="p-3 text-gray-300 font-mono text-xs truncate">{{default (rowGetStr $row "fecha_recibido") "N/A"}}</td>
+                    {{else if eq $modulo "recobros"}}
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "asunto"}}">{{rowGetStr $row "asunto"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    {{else if eq $modulo "valuaciones"}}
+                    <td class="p-3 font-semibold text-gray-200 truncate" title="{{rowGetStr $row "solped"}}">{{default (rowGetStr $row "solped") "SIN SOLPED"}}</td>
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "descripcion_proceso"}}">{{rowGetStr $row "descripcion_proceso"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    <td class="p-3 text-amber-400 font-mono text-xs font-semibold">{{if rowGetNum $row "monto_valuacion"}}${{formatNum (rowGet $row "monto_valuacion")}}{{else}}N/A{{end}}</td>
+                    {{else if eq $modulo "aprobacion_jd"}}
+                    <td class="p-3 font-semibold text-gray-200 truncate" title="{{rowGetStr $row "solped"}}">{{default (rowGetStr $row "solped") "SIN SOLPED"}}</td>
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "descripcion_proceso"}}">{{rowGetStr $row "descripcion_proceso"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    <td class="p-3 text-teal-400 font-mono text-xs font-semibold">{{if rowGetNum $row "presupuesto_base_bs"}}Bs {{formatNum (rowGet $row "presupuesto_base_bs")}}{{else}}N/A{{end}}</td>
+                    {{else if eq $modulo "certificacion_bdu"}}
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-amber-400 font-mono text-xs font-semibold">{{if rowGetNum $row "presupuesto_base_total_usd"}}${{formatNum (rowGet $row "presupuesto_base_total_usd")}}{{else}}N/A{{end}}</td>
+                    <td class="p-3 text-teal-400 font-mono text-xs font-semibold">{{if rowGetNum $row "monto_contrato"}}${{formatNum (rowGet $row "monto_contrato")}}{{else}}N/A{{end}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    {{else if eq $modulo "vacaciones"}}
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-300 font-semibold">{{default (rowGetStr $row "anio") "N/A"}}</td>
+                    <td class="p-3 text-gray-200 text-center">{{default (rowGetStr $row "cantidad_dias") "0"}}</td>
+                    <td class="p-3 text-gray-300 font-mono text-xs">{{default (rowGetStr $row "fecha_desde") "N/A"}}</td>
+                    <td class="p-3 text-gray-300 font-mono text-xs">{{default (rowGetStr $row "fecha_hasta") "N/A"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    {{else if eq $modulo "reposos_medicos"}}
+                    <td class="p-3 text-gray-300 truncate" title="{{rowGetStr $row "gerencia"}}">{{default (rowGetStr $row "gerencia") "N/A"}}</td>
+                    <td class="p-3 text-gray-400 truncate" title="{{rowGetStr $row "documentos"}}">{{default (rowGetStr $row "documentos") "N/A"}}</td>
+                    <td class="p-3 text-gray-200 text-center">{{default (rowGetStr $row "dias_periodo") "0"}}</td>
+                    <td class="p-3 text-gray-300 font-mono text-xs">{{default (rowGetStr $row "fecha_desde") "N/A"}}</td>
+                    <td class="p-3 text-gray-300 font-mono text-xs">{{default (rowGetStr $row "fecha_hasta") "N/A"}}</td>
+                    <td class="p-3 truncate">{{template "tabla_estatus_badge" dict "Catalogs" $.Catalogs "Estatus" (rowGetStr $row "estatus_detalle")}}</td>
+                    {{end}}
+                </tr>
+                <tr id="subfila-{{$idVal}}" class="hidden bg-gray-950/40 border-l-4 border-teal-500">
+                    <td colspan="{{$colspan}}" class="p-5">
+                        {{template "tabla_subrow_detalle_completo" dict "Registro" $row "Modulo" $modulo "IDVal" $idVal "ExcelOrder" (index $.Modulos $modulo).OrdenExcel}}
+                        {{template "tabla_subrow_observaciones_notas" dict "Registro" $row "Modulo" $modulo "IDColumna" $IDColumna "IDVal" $idVal}}
+                    </td>
+                </tr>
+                {{end}}
+            {{end}}
+            </tbody>
+        </table>
+    </div>
+
+    {{/* ── Paginación y Controles de Zoom ────────────────────────────────────────── */}}
+    <div class="relative flex items-center justify-center min-h-[44px] px-4 py-2 select-none border-t border-gray-700"
+         id="paginacion-controles">
+
+        {{/* Hidden inputs para que los botones de página los incluyan */}}
+        <input type="hidden" id="pagina-actual-val"   name="pagina"     value="{{.CurrentPage}}">
+        <input type="hidden" id="page-size-val"        name="page_size"  value="{{.PageSize}}">
+
+        <!-- Botones de navegación (centro) -->
+        <div class="flex justify-center items-center">
+            {{if gt .TotalPages 1}}
+            <div class="flex items-center gap-1.5">
+
+                {{/* ← Primera */}}
+                <button type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-gray-600 px-2" {{if le .CurrentPage 1}}disabled{{end}}
+                        hx-get="/api/filtrar-expedientes"
+                        hx-target="#vista-tabla"
+                        hx-include="#search, #sort-order, #sort-dir-val, #active-module-val, #page-size-val"
+                        hx-vals='{"pagina": "1"}'
+                        title="Primera página" aria-label="Primera página">
+                    <i class="fas fa-angles-left text-xs"></i>
+                </button>
+
+                {{/* ← Anterior */}}
+                <button type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-gray-600 px-2" {{if le .CurrentPage 1}}disabled{{end}}
+                        hx-get="/api/filtrar-expedientes"
+                        hx-target="#vista-tabla"
+                        hx-include="#search, #sort-order, #sort-dir-val, #active-module-val, #page-size-val"
+                        hx-vals='{"pagina": "{{sub .CurrentPage 1}}"}'
+                        title="Página anterior" aria-label="Página anterior">
+                    <i class="fas fa-angle-left text-xs"></i>
+                </button>
+
+                {{/* Números de página: siempre mostrar 1, total, y ventana alrededor de actual */}}
+                {{$cur   := .CurrentPage}}
+                {{$total := .TotalPages}}
+                {{$win   := 2}}
+                {{$start := sub $cur $win}}{{if lt $start 1}}{{$start = 1}}{{end}}
+                {{$end   := add $cur $win}}{{if gt $end $total}}{{$end = $total}}{{end}}
+
+                {{/* Primera página si no está en la ventana */}}
+                {{if gt $start 1}}
+                    <button type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-teal-600 hover:text-white px-3"
+                            hx-get="/api/filtrar-expedientes"
+                            hx-target="#vista-tabla"
+                            hx-include="#search, #sort-order, #sort-dir-val, #active-module-val, #page-size-val"
+                            hx-vals='{"pagina": "1"}' aria-label="Ir a la página 1">1</button>
+                    {{if gt $start 2}}
+                    <span class="btn btn-sm bg-transparent text-gray-500 px-2 cursor-default" aria-hidden="true">…</span>
+                    {{end}}
+                {{end}}
+
+                {{/* Ventana centrada */}}
+                {{range $p := pagRange $cur $total $win}}
+                    {{if eq $p $cur}}
+                    <button type="button" class="btn btn-sm bg-teal-600 text-white font-bold px-3 cursor-default" disabled aria-label="Página {{$p}}, actual">{{$p}}</button>
+                    {{else}}
+                    <button type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-teal-600 hover:text-white px-3"
+                            hx-get="/api/filtrar-expedientes"
+                            hx-target="#vista-tabla"
+                            hx-include="#search, #sort-order, #sort-dir-val, #active-module-val, #page-size-val"
+                            hx-vals='{"pagina": "{{$p}}"}' aria-label="Ir a la página {{$p}}">{{$p}}</button>
+                    {{end}}
+                {{end}}
+
+                {{/* Última página si no está en la ventana */}}
+                {{if lt $end $total}}
+                    {{if lt $end (sub $total 1)}}
+                    <span class="btn btn-sm bg-transparent text-gray-500 px-2 cursor-default" aria-hidden="true">…</span>
+                    {{end}}
+                    <button type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-teal-600 hover:text-white px-3"
+                            hx-get="/api/filtrar-expedientes"
+                            hx-target="#vista-tabla"
+                            hx-include="#search, #sort-order, #sort-dir-val, #active-module-val, #page-size-val"
+                            hx-vals='{"pagina": "{{$total}}"}' aria-label="Ir a la página {{$total}}">{{$total}}</button>
+                {{end}}
+
+                {{/* Siguiente → */}}
+                <button type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-gray-600 px-2" {{if ge .CurrentPage .TotalPages}}disabled{{end}}
+                        hx-get="/api/filtrar-expedientes"
+                        hx-target="#vista-tabla"
+                        hx-include="#search, #sort-order, #sort-dir-val, #active-module-val, #page-size-val"
+                        hx-vals='{"pagina": "{{add .CurrentPage 1}}"}'
+                        title="Página siguiente" aria-label="Página siguiente">
+                    <i class="fas fa-angle-right text-xs"></i>
+                </button>
+
+                {{/* Última → */}}
+                <button type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-gray-600 px-2" {{if ge .CurrentPage .TotalPages}}disabled{{end}}
+                        hx-get="/api/filtrar-expedientes"
+                        hx-target="#vista-tabla"
+                        hx-include="#search, #sort-order, #sort-dir-val, #active-module-val, #page-size-val"
+                        hx-vals='{"pagina": "{{$total}}"}'
+                        title="Última página" aria-label="Última página">
+                    <i class="fas fa-angles-right text-xs"></i>
+                </button>
+
+            </div>
+            {{end}}
+        </div>
+
+        <!-- Zoom controles (derecha) -->
+        <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-1.5" id="tabla-zoom-controles">
+            <button id="tabla-zoom-out" type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-gray-600 px-2"
+                    title="Alejar (Ctrl + rueda del ratón)" aria-label="Alejar"><i class="fas fa-minus text-xs"></i></button>
+            <button id="tabla-zoom-val" type="button" class="btn btn-sm bg-gray-700 text-gray-300 font-mono px-2"
+                    title="Restablecer zoom al 100%" aria-label="Restablecer zoom al 100%">100%</button>
+            <button id="tabla-zoom-in" type="button" class="btn btn-sm bg-gray-700 text-gray-300 hover:bg-gray-600 px-2"
+                    title="Acercar (Ctrl + rueda del ratón)" aria-label="Acercar"><i class="fas fa-plus text-xs"></i></button>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+(function() {
+  if (!window._formTituloSyncInstalado) {
+    window._formTituloSyncInstalado = true;
+    document.addEventListener('htmx:afterSwap', function (event) {
+      if (!event.detail || !event.detail.target || event.detail.target.id !== 'vista-tabla') return;
+      var root = event.detail.target.querySelector('[data-modulo-nombre]');
+      if (!root) return;
+      var titulo = document.getElementById('form-titulo');
+      if (titulo) titulo.textContent = root.getAttribute('data-modulo-nombre');
+    });
+  }
+  var mod = document.getElementById('active-module-val');
+  var moduleKey = mod ? mod.value : 'expedientes';
+  var STORAGE_KEY = 'col_widths_v5_' + moduleKey;
+  var ZOOM_KEY = 'tabla_zoom_v1_' + moduleKey;
+  var MIN_WIDTH = 24;
+  var ZOOM_MIN = 0.5;
+  var ZOOM_MAX = 2;
+  var ZOOM_STEP = 0.1;
+
+  function loadWidths() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch(e) { return {}; }
+  }
+  function saveWidths(widths) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(widths)); } catch(e) {}
+  }
+
+  var table = document.querySelector('#tabla-cuerpo')?.closest('table');
+  if (!table) return;
+  var viewport = table.parentElement;
+
+  var wrap = document.createElement('div');
+  wrap.id = 'tabla-zoom-wrap';
+  wrap.className = 'tabla-zoom-wrap';
+  viewport.insertBefore(wrap, table);
+  wrap.appendChild(table);
+
+  var headers = Array.from(table.querySelectorAll('thead th'));
+  var keys = headers.map(function(th, idx) { return th.textContent.trim() || 'col_' + idx; });
+  var hasSolped = headers.length > 3 && headers[3].textContent.trim() === 'SOLPED';
+  var lockedCount = hasSolped ? 4 : 3;
+  var lastIdx = headers.length - 1;
+  var cleanupController = new AbortController();
+
+  function clampZoom(z) { return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)); }
+  function loadZoom() {
+    try {
+      var v = parseFloat(localStorage.getItem(ZOOM_KEY));
+      return isFinite(v) ? clampZoom(v) : 1;
+    } catch(e) { return 1; }
+  }
+  function saveZoom(z) {
+    try { localStorage.setItem(ZOOM_KEY, String(z)); } catch(e) {}
+  }
+
+  var zoom = loadZoom();
+
+  function measureColumnWidths() {
+    var prevLayout = table.style.tableLayout;
+    var prevWidth = table.style.width;
+    var prevMinWidth = table.style.minWidth;
+    table.style.tableLayout = 'auto';
+    table.style.width = 'max-content';
+    table.style.minWidth = '0';
+    table.style.position = 'absolute';
+    table.style.left = '-99999px';
+    table.style.top = '0';
+    table.style.visibility = 'hidden';
+    var widths = headers.map(function(th) { return th.offsetWidth; });
+    table.style.tableLayout = prevLayout;
+    table.style.width = prevWidth;
+    table.style.minWidth = prevMinWidth;
+    table.style.position = '';
+    table.style.left = '';
+    table.style.top = '';
+    table.style.visibility = '';
+    return widths;
+  }
+
+  var widths = loadWidths();
+  var natural = measureColumnWidths();
+  var lockedWidths = {};
+  for (var i = 0; i < lockedCount; i++) lockedWidths[i] = Math.max(MIN_WIDTH, Math.ceil(natural[i]) + 2);
+
+  var desired = headers.map(function(th, idx) {
+    if (idx < lockedCount) return lockedWidths[idx];
+    return Math.max(MIN_WIDTH, Number(widths[keys[idx]]) || natural[idx] || MIN_WIDTH);
+  });
+  var rendered = desired.slice();
+  var colgroup = document.createElement('colgroup');
+  var columns = headers.map(function() {
+    var col = document.createElement('col');
+    colgroup.appendChild(col);
+    return col;
+  });
+
+  table.insertBefore(colgroup, table.firstChild);
+  table.style.tableLayout = 'fixed';
+  table.style.minWidth = '0';
+
+  function fitToViewport(source, available) {
+    var fixedTotal = 0;
+    for (var i = 0; i < lockedCount; i++) fixedTotal += lockedWidths[i];
+    var flexible = source.length - lockedCount;
+    var minimumTotal = fixedTotal + MIN_WIDTH * Math.max(0, flexible);
+    var usable = Math.max(0, available - minimumTotal);
+    var weights = source.map(function(width, idx) { return idx < lockedCount ? 0 : Math.max(1, width - MIN_WIDTH); });
+    var weightTotal = weights.reduce(function(sum, weight) { return sum + weight; }, 0);
+    var fitted = weights.map(function(weight, idx) {
+      return idx < lockedCount ? lockedWidths[idx] : MIN_WIDTH + (weightTotal ? usable * weight / weightTotal : 0);
+    });
+    fitted[fitted.length - 1] += Math.max(0, available - fitted.reduce(function(sum, width) { return sum + width; }, 0));
+    return fitted;
+  }
+
+  function updateZoomBox() {
+    var available = viewport.clientWidth;
+    var z = Math.max(1, zoom);
+    wrap.style.width = Math.round(available * z) + 'px';
+    wrap.style.height = Math.round(table.offsetHeight * z) + 'px';
+    // Con zoom > 100 % el contenedor debe desbordar en horizontal y mostrar
+    // la barra de scroll (styles.css fuerza overflow-x: hidden !important en
+    // el viewport; se sobreescribe con estilo inline con prioridad).
+    if (z > 1) {
+      viewport.style.setProperty('overflow-x', 'auto', 'important');
+      viewport.style.setProperty('overflow-y', 'auto');
+      viewport.style.setProperty('max-width', '100%');
+    } else {
+      viewport.style.removeProperty('overflow-x');
+      viewport.style.removeProperty('overflow-y');
+      viewport.style.removeProperty('max-width');
+    }
+  }
+
+  function layoutColumns() {
+    var available = viewport.clientWidth;
+    rendered = fitToViewport(desired, available);
+    table.style.width = available + 'px';
+    columns.forEach(function(col, idx) { col.style.width = rendered[idx] + 'px'; });
+    updateZoomBox();
+  }
+
+  function applyZoom() {
+    wrap.style.setProperty('--tabla-zoom', String(zoom));
+    updateZoomBox();
+    var indicator = document.getElementById('tabla-zoom-val');
+    if (indicator) indicator.textContent = Math.round(zoom * 100) + '%';
+    saveZoom(zoom);
+  }
+
+  function setZoom(z) {
+    zoom = clampZoom(z);
+    applyZoom();
+  }
+
+  applyZoom();
+
+  var zoomObserver = null;
+  if (window.MutationObserver) {
+    zoomObserver = new MutationObserver(function() { updateZoomBox(); });
+    zoomObserver.observe(table, { childList: true, attributes: true, subtree: true, attributeFilter: ['class'] });
+  }
+
+  headers.forEach(function(th, idx) {
+    table.querySelectorAll('tbody > tr:not([id^="subfila-"])').forEach(function(row) {
+      var td = row.children[idx];
+      if (!td) return;
+      td.style.overflow = 'hidden';
+      td.style.textOverflow = 'ellipsis';
+      td.style.whiteSpace = 'nowrap';
+    });
+     th.style.position = 'relative';
+    th.style.minWidth = '0';
+    th.style.overflow = 'hidden';
+    th.style.textOverflow = 'ellipsis';
+    th.classList.add('select-none');
+
+     if (idx < lockedCount) return;
+     var resizer = document.createElement('div');
+    resizer.className = 'col-resizer';
+    th.appendChild(resizer);
+    resizer.addEventListener('pointerdown', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      resizer.setPointerCapture?.(e.pointerId);
+      var startX = e.clientX;
+      var startW = rendered[idx];
+      var startWidths = rendered.slice();
+      var donorIdx = idx === lastIdx ? Math.max(0, lastIdx - 1) : lastIdx;
+      table.classList.add('col-resizing');
+      document.documentElement.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      function onPointerMove(ev) {
+        var delta = (ev.clientX - startX) / zoom;
+        var maxGrow = startWidths[donorIdx] - MIN_WIDTH;
+        var maxShrink = startW - MIN_WIDTH;
+        delta = Math.max(-maxShrink, Math.min(maxGrow, delta));
+        rendered = startWidths.slice();
+        rendered[idx] = startW + delta;
+        rendered[donorIdx] = startWidths[donorIdx] - delta;
+        columns.forEach(function(col, colIdx) { col.style.width = rendered[colIdx] + 'px'; });
+      }
+      function onPointerUp() {
+        desired = rendered.slice();
+        desired.forEach(function(width, widthIdx) { widths[keys[widthIdx]] = width; });
+        saveWidths(widths);
+        table.classList.remove('col-resizing');
+        document.documentElement.style.cursor = '';
+        document.body.style.userSelect = '';
+        resizer.releasePointerCapture?.(e.pointerId);
+        resizer.removeEventListener('pointermove', onPointerMove);
+        resizer.removeEventListener('pointerup', onPointerUp);
+        resizer.removeEventListener('pointercancel', onPointerUp);
+      }
+      resizer.addEventListener('pointermove', onPointerMove, { signal: cleanupController.signal });
+      resizer.addEventListener('pointerup', onPointerUp, { signal: cleanupController.signal });
+      resizer.addEventListener('pointercancel', onPointerUp, { signal: cleanupController.signal });
+    }, { signal: cleanupController.signal });
+  });
+
+  viewport.addEventListener('wheel', function(e) {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    setZoom(zoom + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
+  }, { passive: false });
+
+  var btnIn = document.getElementById('tabla-zoom-in');
+  var btnOut = document.getElementById('tabla-zoom-out');
+  var btnVal = document.getElementById('tabla-zoom-val');
+  if (btnIn) btnIn.addEventListener('click', function() { setZoom(zoom + ZOOM_STEP); });
+  if (btnOut) btnOut.addEventListener('click', function() { setZoom(zoom - ZOOM_STEP); });
+  if (btnVal) btnVal.addEventListener('click', function() { setZoom(1); });
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function() {
+      if (!table.isConnected) return;
+      natural = measureColumnWidths();
+      var changed = false;
+      for (var i = 0; i < lockedCount; i++) {
+        if (widths[keys[i]] !== undefined) continue;
+        var w = Math.max(MIN_WIDTH, Math.ceil(natural[i]) + 2);
+        if (w !== lockedWidths[i]) { lockedWidths[i] = w; changed = true; }
+      }
+      if (changed) {
+        desired = headers.map(function(th, idx) {
+          if (idx < lockedCount) return lockedWidths[idx];
+          return Math.max(MIN_WIDTH, Number(widths[keys[idx]]) || natural[idx] || MIN_WIDTH);
+        });
+        layoutColumns();
+      } else {
+        updateZoomBox();
+      }
+    });
+  }
+
+  layoutColumns();
+  var resizeObserver = null;
+  if (window.ResizeObserver) {
+    resizeObserver = new ResizeObserver(layoutColumns);
+    resizeObserver.observe(viewport);
+  }
+  var cleanupTable = function(event) {
+    var root = event.detail.elt || event.target;
+    if (root !== viewport && !root.contains?.(viewport)) return;
+    resizeObserver?.disconnect();
+    zoomObserver?.disconnect();
+    cleanupController.abort();
+    document.removeEventListener('htmx:beforeCleanupElement', cleanupTable);
+  };
+  document.addEventListener('htmx:beforeCleanupElement', cleanupTable);
+})();
+</script>
