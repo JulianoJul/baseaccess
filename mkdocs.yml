@@ -1,0 +1,42 @@
+site_name: Manual de usuario de BaseAccess
+site_description: Manual de usuario de BaseAccess
+docs_dir: docs/manual
+site_dir: build/manual
+
+theme:
+  name: material
+  language: es
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - search.suggest
+
+plugins:
+  - search:
+      lang: es
+
+extra_css:
+  - stylesheets/extra.css
+
+nav:
+  - Inicio: index.md
+  - Conceptos básicos: conceptos-basicos.md
+  - Empezar aquí: inicio.md
+  - Operaciones comunes: operaciones-comunes.md
+  - Módulos:
+      - Expedientes: expedientes.md
+      - Requisiciones: requisiciones.md
+      - Memorándums: memorandums.md
+      - Recobros: recobros.md
+      - Valuaciones: valuaciones.md
+      - Aprobación JD: aprobacion-jd.md
+      - Certificación BDU: certificacion-bdu.md
+      - Vacaciones: vacaciones.md
+      - Reposos médicos: reposos-medicos.md
+  - Deshacer y rehacer: deshacer-rehacer.md
+  - Ruta de procesos: ruta-procesos.md
+  - Catálogos: catalogos.md
+  - Exportar información: exportacion.md
+  - Copias de seguridad: copias-seguridad.md
+  - Resolver un problema: problemas-frecuentes.md

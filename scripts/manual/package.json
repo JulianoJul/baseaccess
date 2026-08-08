@@ -1,0 +1,16 @@
+{
+  "name": "baseaccess-manual-automation",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "browser:install": "playwright install chromium",
+    "screenshots": "node generar-capturas.mjs",
+    "smoke": "node generar-capturas.mjs --validate-only",
+    "pdf": "node generar-pdf.mjs",
+    "check": "node --check navegador.mjs && node --check generar-capturas.mjs && node --check generar-pdf.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.54.1"
+  }
+}

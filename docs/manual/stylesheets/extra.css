@@ -1,0 +1,52 @@
+.md-content img {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  .md-header,
+  .md-tabs,
+  .md-sidebar,
+  .md-footer,
+  .md-top,
+  .no-print {
+    display: none !important;
+  }
+
+  .md-main__inner,
+  .md-content,
+  .md-content__inner {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+  }
+
+  .md-content__inner::before {
+    display: none;
+  }
+
+  body {
+    color: #000;
+    background: #fff;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  img,
+  table,
+  pre,
+  blockquote {
+    break-inside: avoid;
+  }
+}
