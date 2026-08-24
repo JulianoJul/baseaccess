@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-test:
+    name: Go Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: true
+
+      - name: Vet Go packages
+        env:
+          CGO_ENABLED: '1'
+        run: go vet ./...
+
+      - name: Run Go test suite
+        env:
+          CGO_ENABLED: '1'
+        run: go test -v ./...
+
+      - name: Build HTTP server binary
+        env:
+          CGO_ENABLED: '1'
+        run: go build -o baseaccess .
+
+      - name: Install Linux GTK/WebKit2GTK headers for Wails compile check
+        run: |
+          sudo apt-get update
+          if apt-cache search --names-only '^libwebkit2gtk-4\.1-dev$' | grep -q .; then
+            sudo apt-get install -y pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+          else
+            sudo apt-get install -y pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev
+          fi
+
+      - name: Verify Wails desktop build compiles
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          if dpkg -l | grep -q 'libwebkit2gtk-4\.1-dev'; then
+            go build -tags "wails,webkit2_41" -o baseaccess-wails .
+          else
+            go build -tags wails -o baseaccess-wails .
+          fi
+
+  python-pipeline:
+    name: Python ETL & Synthetic Data Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: python3 -m pip install --upgrade pip openpyxl
+
+      - name: Compile-check Python scripts
+        run: |
+          python3 -m py_compile \
+            data/importar_datos.py \
+            data/generate_sample_excel.py \
+            data/test_importar_datos.py \
+            scripts/listar_documentos.py \
+            scripts/manual/generar_demo.py
+
+      - name: Run Python importer unit tests
+        run: python3 -m unittest discover -s data -p "test_*.py" -v
+
+      - name: Smoke-test synthetic Excel generator and ETL pipeline
+        run: |
+          python3 data/generate_sample_excel.py --output /tmp/sample_control_documentos.xlsx
+          python3 data/generate_sample_excel.py --csv-dir /tmp/sample_csv
+          python3 data/importar_datos.py \
+            --excel /tmp/sample_control_documentos.xlsx \
+            --db /tmp/sample_expedientes.db \
+            --db-clean /tmp/sample_clean.db
+          python3 scripts/manual/generar_demo.py --output /tmp/baseaccess-demo.db
+          python3 - <<'PY'
+          import sqlite3
+
+          con = sqlite3.connect("/tmp/sample_expedientes.db")
+          assert con.execute("PRAGMA user_version").fetchone()[0] == 20
+          assert con.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+          assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+          tables = [
+              "expedientes", "req_materiales", "memorandums", "recobros",
+              "valuaciones", "aprobacion_jd", "certificacion_bdu",
+              "vacaciones", "reposos_medicos",
+          ]
+          counts = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
+          print("Imported synthetic row counts:", counts)
+          assert all(c > 0 for c in counts.values()), f"Empty module table: {counts}"
+          # Verify union-find consolidation merged rows 1 & 2 of DEMO-2026-1001 into 1 expediente
+          assert counts["expedientes"] == 3, f"Expected 3 consolidated expedientes, got {counts['expedientes']}"
+          con.close()
+          PY
+
+  frontend-syntax:
+    name: Frontend & Manual JS Syntax Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check web/static/vendor/alpine-app.js
+          node --check web/static/vendor/alpine-directives.js
+          node --check web/static/vendor/calculadora.js
+          node --check scripts/manual/navegador.mjs
+          node --check scripts/manual/generar-capturas.mjs
+          node --check scripts/manual/generar-pdf.mjs
